@@ -151,7 +151,7 @@ local function palette(n)
   local pal = {
     label = rgb(p.accent),          -- tile labels, N
     line  = rgb(p.accent, 0.35),    -- dividers, arrow circle, bar outlines
-    btn   = rgb(p.accent, 0.30),    -- button background (white text)
+    btn   = rgb(p.accent, 0.30),    -- a button while it is held
     arrow = rgb(p.second),          -- home arrow and its text
     ok    = rgb(p.ok),              -- bar fill when all is well
     ink   = p.ink,                  -- tile title images
@@ -957,11 +957,89 @@ end
 
 local NO_ROW = { name = "", unitW = 1 }   -- a records row before the window first opens
 
+-- Buttons are drawn like the cards: the card colour, a thin outline in the
+-- accent at 35 %, and the accent tint while a finger is on it. EdgeTX's own
+-- Lua buttons always get the radio theme's 2 px border and, on the selected
+-- one, a focus outline, which no Lua property removes (etx_btn_style, 2.12.6).
+-- So a button here is shapes plus an entry in wgt.keys, and refresh() works
+-- out which one a touch is on (onTouch). A tap counts when the finger lifts,
+-- however long it was down.
+local C_KEY = C_CARD or C_POPUP
+
+local function addKey(wgt, name, o)
+  local k = { name = name, x = o.x, y = o.y, w = o.w, h = o.h, press = o.press, active = o.active,
+              visible = o.visible }
+  wgt.keys[#wgt.keys + 1] = k
+  return k
+end
+
+-- the button's shapes; k (its key) makes it light up while held
+local function keyShape(wgt, ui, o, k, name)
+  local P = wgt.pal
+  ui[#ui + 1] = { type = "rectangle", name = name, x = o.x, y = o.y, w = o.w, h = o.h, filled = true,
+    rounded = o.round or 8, color = k and function() return wgt.held == k and P.btn or C_KEY end or C_KEY }
+  ui[#ui + 1] = { type = "rectangle", x = o.x, y = o.y, w = o.w, h = o.h, thickness = 1,
+    rounded = o.round or 8, color = P.line }
+end
+
+-- a button with its label in Orbitron (or EdgeTX's font where a package has
+-- no text pictures); named by its label for the tests and lvgl.build's refs
+local function textButton(wgt, ui, o, label)
+  local name = o.name or label
+  local k = wgt.full and addKey(wgt, name, o) or nil
+  keyShape(wgt, ui, o, k, name)
+  local at = { x = o.x, y = o.y, w = o.w, align = "c", mid = o.y + o.h // 2 }
+  if not wgt.geo.orb then
+    ui[#ui + 1] = { type = "label", x = o.x, y = o.y + (o.h - 24) // 2, w = o.w, align = CENTER, color = C_TEXT,
+      text = o.text or label }
+  elseif o.text then   -- a changing label
+    at.get, at.col = o.text, C_TEXT
+    textLine(wgt, ui, at)
+  else
+    staticText(wgt, ui, label, C_TEXT, at)
+  end
+  if o.active then   -- greyed while it can't be used (images can't be tinted)
+    ui[#ui + 1] = { type = "rectangle", x = o.x, y = o.y, w = o.w, h = o.h, filled = true, rounded = 8,
+      color = C_KEY, opacity = 160, visible = function() return not o.active() end }
+  end
+end
+
+-- A touch: which button it is on, the topmost shown one. Touches come from
+-- a clear box over the whole screen (touchLayer): EdgeTX gives a touch's x
+-- and y from the object that was pressed (lua_widget.cpp, 2.12.6), so with
+-- that box on top they are screen positions.
+local function keyAt(wgt, x, y)
+  local keys = wgt.keys
+  for i = #keys, 1, -1 do
+    local k = keys[i]
+    if x >= k.x and x < k.x + k.w and y >= k.y and y < k.y + k.h and (k.visible == nil or k.visible()) then
+      return k
+    end
+  end
+end
+
+local function onTouch(wgt, event, ts)
+  if event == EVT_TOUCH_FIRST then
+    local k = ts and keyAt(wgt, ts.x, ts.y)
+    wgt.held = k and (k.active == nil or k.active()) and k or nil
+  elseif event == EVT_TOUCH_SLIDE then   -- slid off the button: no tap
+    if wgt.held and ts and keyAt(wgt, ts.x, ts.y) ~= wgt.held then wgt.held = nil end
+  elseif event == EVT_TOUCH_BREAK then
+    local k = wgt.held
+    wgt.held = nil
+    if k then k.press() end
+  end
+end
+
+local function touchLayer(wgt)
+  wgt.touchReady = true
+  return { type = "box", name = "touch", x = 0, y = 0, w = wgt.geo.W, h = wgt.geo.H, children = {} }
+end
+
 -- records window over everything, built once with the full-screen view and
 -- shown or hidden. (Rebuilding the screen to open and close it left the 2.12.6
--- simulator running the wrong button's tap: BACK opened the records.) The
--- button is its background; the labels and images on top take no touches,
--- so a tap anywhere on it reaches the button and closes it.
+-- simulator running the wrong button's tap: BACK opened the records.) While
+-- it is open, a tap anywhere closes it: its keys are over all the others.
 local function recordsBox(wgt, ui)
   local g, v, W, H = wgt.geo, wgt.view, wgt.geo.W, wgt.geo.H
   local C_LABEL = wgt.pal.label
@@ -971,10 +1049,13 @@ local function recordsBox(wgt, ui)
   local kids = {}
   -- a backdrop over the whole screen: the window is all there is to see, and
   -- a tap outside it closes it too instead of reaching LOCK POS or BACK
-  kids[#kids + 1] = { type = "button", name = "backdrop", x = 0, y = 0, w = W, h = H, text = "",
-    color = C_BG, cornerRadius = 0, press = close, longpress = close }
-  kids[#kids + 1] = { type = "button", name = "popup", x = pop.x, y = pop.y, w = pop.w, h = pop.h, text = "",
-    color = C_POPUP, cornerRadius = 10, press = close, longpress = close }
+  kids[#kids + 1] = { type = "rectangle", name = "backdrop", x = 0, y = 0, w = W, h = H, filled = true,
+    color = C_BG }
+  kids[#kids + 1] = { type = "rectangle", name = "popup", x = pop.x, y = pop.y, w = pop.w, h = pop.h,
+    filled = true, rounded = 10, color = C_POPUP }
+  local shown = function() return wgt.recordsOpen == true end
+  addKey(wgt, "backdrop", { x = 0, y = 0, w = W, h = H, press = close, visible = shown })
+  addKey(wgt, "popup", { x = pop.x, y = pop.y, w = pop.w, h = pop.h, press = close, visible = shown })
   local title = { x = pop.x + 24, y = pop.titleY, w = pop.w - 48, mid = pop.titleY + 13 }
   if g.orb then
     -- "RECORDS", then THIS FLIGHT or LAST FLIGHT shown by the title
@@ -1052,28 +1133,10 @@ local function topTexts(wgt, ui, full)
     align = "r", get = function() return v.status end, col = function() return v.statusColour end })
 end
 
--- a button whose label is Orbitron images on top (they take no touches, so
--- the tap reaches the button); named by its label for lvgl.build's refs.
--- Every button runs its action on a long press too: EdgeTX counts a press of
--- about 0.4 s as a long press and then skips the tap, so a slow tap did
--- nothing (seen in the TX15 simulator, 2.12.6).
-local function textButton(wgt, ui, o, label)
-  local b = { type = "button", name = o.name or label, x = o.x, y = o.y, w = o.w, h = o.h, color = o.color,
-    textColor = C_TEXT, cornerRadius = 8, press = o.press, longpress = o.press, active = o.active,
-    text = wgt.geo.orb and "" or (o.text or label) }
-  ui[#ui + 1] = b
-  local at = { x = o.x, y = o.y, w = o.w, align = "c", mid = o.y + o.h // 2 }
-  if o.text then   -- a changing label
-    at.get, at.col = o.text, C_TEXT
-    if wgt.geo.orb then textLine(wgt, ui, at) end
-  elseif wgt.geo.orb then
-    staticText(wgt, ui, label, C_TEXT, at)
-  end
-end
 
 local function mainScreen(wgt, full)
   local g, v, P = wgt.geo, wgt.view, wgt.pal
-  local C_LINE, C_LABEL, C_BTN = P.line, P.label, P.btn
+  local C_LINE, C_LABEL = P.line, P.label
   local W, H, pad = g.W, g.H, g.pad
   local ui = {
     { type = "rectangle", x = 0, y = 0, w = W, h = H, filled = true, color = C_BG },
@@ -1099,7 +1162,7 @@ local function mainScreen(wgt, full)
   if full then
     -- full screen has no App-mode logo, so the button starts at the edge
     textButton(wgt, ui, { name = "coordsBtn", x = pad, y = 4, w = g.coordsBtnW, h = g.topH - 8,
-      color = C_BTN, text = function() return v.coords end,
+      text = function() return v.coords end,
       press = function() wgt.bigQr = true; wgt.needBuild = true end })
   end
   -- tiles: label, then the value in Orbitron glyphs with its unit under it
@@ -1153,16 +1216,11 @@ local function mainScreen(wgt, full)
     get = function() return v.arrowText end, col = function() return v.arrowColour end })
   -- MAX: in interactive mode a tap opens the records window. In App mode it
   -- is drawn the same but can't be tapped (EdgeTX gives widgets touch only
-  -- full screen). The Orbitron word sits on top; images take no touches.
+  -- full screen). The Orbitron word sits on top.
   local mw, mh = math.min(g.maxW, 120), math.max(g.compact and 2 * g.ar or 44, 2 * g.ar - 8)
   local mx, my = g.maxX + math.floor((g.maxW - mw) / 2), g.acy - math.floor(mh / 2)
-  if full then
-    local function open() wgt.recordsOpen, wgt.recAt = true, nil end
-    ui[#ui + 1] = { type = "button", name = "maxBtn", x = mx, y = my, w = mw, h = mh, text = "",
-      color = C_BTN, cornerRadius = 8, press = open, longpress = open }
-  else
-    ui[#ui + 1] = { type = "rectangle", x = mx, y = my, w = mw, h = mh, filled = true, rounded = 8, color = C_BTN }
-  end
+  local mo = { x = mx, y = my, w = mw, h = mh, press = function() wgt.recordsOpen, wgt.recAt = true, nil end }
+  keyShape(wgt, ui, mo, full and addKey(wgt, "maxBtn", mo) or nil, "maxBtn")
   local ww = gs.wordW["MAX"]
   ui[#ui + 1] = pic(AT["u" .. g.size].max, mx + math.floor((mw - ww) / 2), my + math.floor((mh - gs.unitH) / 2),
     ww, gs.unitH)
@@ -1171,11 +1229,11 @@ local function mainScreen(wgt, full)
   if full then
     local bw = math.floor((W - 4 * pad) / 3)
     local bh = g.botH - 2 * pad
-    textButton(wgt, ui, { x = pad, y = by + pad, w = bw, h = bh, color = C_BTN,
+    textButton(wgt, ui, { x = pad, y = by + pad, w = bw, h = bh,
       active = function() return wgt.st.lastPos ~= nil end, press = function() pinNow(wgt) end }, "LOCK POS")
-    textButton(wgt, ui, { x = 2 * pad + bw, y = by + pad, w = bw, h = bh, color = C_BTN,
+    textButton(wgt, ui, { x = 2 * pad + bw, y = by + pad, w = bw, h = bh,
       active = function() return wgt.st.pin ~= nil end, press = function() clearPinAsk(wgt) end }, "UNLOCK")
-    textButton(wgt, ui, { x = 3 * pad + 2 * bw, y = by + pad, w = bw, h = bh, color = C_BTN,
+    textButton(wgt, ui, { x = 3 * pad + 2 * bw, y = by + pad, w = bw, h = bh,
       press = function() lvgl.exitFullScreen() end }, "BACK")
   else
     local half = math.floor(W / 2)
@@ -1302,13 +1360,13 @@ local function dashTopBar(wgt, ui, full)
   end
   local cw = W - sum - 6 * pad
   local bh = h - 2 * pad
-  textButton(wgt, ui, { name = "coordsBtn", x = pad, y = pad, w = cw, h = bh, color = P.btn,
+  textButton(wgt, ui, { name = "coordsBtn", x = pad, y = pad, w = cw, h = bh,
     text = function() return v.coords end, press = function() wgt.bigQr = true; wgt.needBuild = true end })
   local x = 2 * pad + cw
   local k = 0
   local function btn(text, name, press, active)
     k = k + 1
-    textButton(wgt, ui, { name = name, x = x, y = pad, w = bws[k], h = bh, color = P.btn, press = press,
+    textButton(wgt, ui, { name = name, x = x, y = pad, w = bws[k], h = bh, press = press,
       active = active }, text)
     x = x + bws[k] + pad
   end
@@ -1419,7 +1477,6 @@ end
 
 local function bigQrScreen(wgt)
   local g, v = wgt.geo, wgt.view
-  local C_BTN = wgt.pal.btn
   local W, H = g.W, g.H
   local size = math.min(W, H) - 70
   wgt.qrSize = size
@@ -1431,7 +1488,7 @@ local function bigQrScreen(wgt)
   }
   textLine(wgt, ui, { x = 10, y = size + 22, w = math.floor(W * 0.6), mid = size + 35, n = 26,
     get = function() return v.coords end, col = function() return v.coordsColour end })
-  textButton(wgt, ui, { x = W - 170, y = H - 58, w = 160, h = 50, color = C_BTN,
+  textButton(wgt, ui, { x = W - 170, y = H - 58, w = 160, h = 50,
     press = function() wgt.bigQr = false; wgt.needBuild = true end }, "CLOSE")
   return ui
 end
@@ -1439,6 +1496,7 @@ end
 buildUi = function(wgt)
   wgt.full = lvgl.isFullScreen()
   wgt.texts, wgt.pics, wgt.recBuilt = {}, {}, false
+  wgt.keys, wgt.held, wgt.touchReady = {}, nil, false
   if not wgt.full then wgt.bigQr, wgt.recordsOpen = false, false end
   wgt.geo = geometry(wgt.zone.w, wgt.zone.h)
   local u, topH
@@ -1484,6 +1542,15 @@ buildUi = function(wgt)
   else
     wgt.qrSize = wgt.geo.qrOuter
     ui, later = mainScreen(wgt, wgt.full)    -- then the records window, then its rows
+  end
+  -- interactive mode: the touch layer over everything, so with the last part
+  if wgt.full then
+    if later then
+      local last = later[#later]
+      later[#later] = function() local l = last(); l[#l + 1] = touchLayer(wgt); return l end
+    else
+      ui[#ui + 1] = touchLayer(wgt)
+    end
   end
   wgt.later = later
   wgt.ui = lvgl.build(ui)
@@ -1536,6 +1603,8 @@ local function background(wgt)
 end
 
 local function refresh(wgt, event, touchState)
+  -- a touch counts only once the touch layer is on top (see touchLayer)
+  if event and event ~= 0 and wgt.full and wgt.touchReady then onTouch(wgt, event, touchState) end
   -- a frame that builds the screen does nothing else: the telemetry is read
   -- again next frame (building the Dashboard in interactive mode plus a tick
   -- went over the CPU limit in the simulator)

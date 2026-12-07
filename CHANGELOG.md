@@ -9,4 +9,5 @@ First public version.
 - LOCK POS and UNLOCK hold or release the recovery position (earlier test builds called them PIN and CLEAR PIN). Locked positions saved by those builds are kept.
 - A note instead of a broken layout on zones smaller than 440 × 250.
 - The Dashboard follows the colour scheme (House, Cyber or Amber): its gauge, headings, KM/H, units, rules and cell blocks were always House's teal and orange.
-- Every button also works on a slow tap. EdgeTX treats a press of about 0.4 s as a long press and then ignores the tap, so MAX, LOCK POS and the others sometimes seemed not to react.
+- Buttons are drawn like the cards: the card colour, a thin outline in the scheme's accent, and the accent while you hold one. EdgeTX's own buttons always had the radio theme's thick border and a focus frame.
+- Every button works on a slow tap: it acts when you lift your finger. Before, EdgeTX treated a press of about 0.4 s as a long press and ignored the tap, so MAX, LOCK POS and the others sometimes seemed not to react.
