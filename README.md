@@ -37,7 +37,7 @@ The 800 × 480 version has two looks, called fronts. Both show the same flight, 
 | ![Cards front](screenshots/800x480-cards-flight.png) | ![Dashboard front](screenshots/800x480-dashboard-flight.png) |
 | Six tiles you choose, the QR code and home arrow always on screen, LQ and battery bars. | A speed gauge with this flight's top speed marked, the flight time and cell voltage, and FLIGHT, POWER and RADIO groups. When the link drops, the groups give way to the QR code and the home arrow. |
 
-**To switch:** open the screen's setup on the radio, tap the Miratz LR zone, open its **widget settings** and set **Front** to Cards or Dashboard. The screen changes as soon as you leave the settings. Each screen remembers its own front, so you can add two screens, one with each.
+**To switch:** open the screen's setup on the radio, tap the Miratz LR zone, open its **widget settings** and set **Display** to Cards or Dashboard. The screen changes as soon as you leave the settings. Each screen remembers its own front, so you can add two screens, one with each.
 
 The 480 × 320 and 480 × 272 versions have the Cards front only. Set to Dashboard, they still show Cards.
 
@@ -101,7 +101,7 @@ The screenshots above are rendered from the widget's own code with simulated tel
 
 The full guide, with every setting, the sensor list and a bench check, is in [INSTALL.md](INSTALL.md).
 
-**Updating:** delete the old `WIDGETS/MIRATZLR/img` folder first, then copy the new `MIRATZLR`. Keep the `.pos` files: they hold each model's locked and last known position.
+**Updating:** delete the old `WIDGETS/MIRATZLR/img` folder first, then copy the new `MIRATZLR`. Keep the `.pos` files: they hold each model's locked and last known position. If your copy is older than the Display and Theme settings, set the widget settings again after updating: they moved, and the radio keeps them by position. A setting that shows a number instead of a word needs picking again from its list.
 
 ## Credits and licences
 

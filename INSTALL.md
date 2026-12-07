@@ -33,7 +33,7 @@ To undo everything later, delete `WIDGETS/MIRATZLR` from the SD card. The widget
 2. Copy that **`MIRATZLR` folder** into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and the radio's other widgets would go.
    - It holds `main.lua`, `logic.lua`, `glyphs.lua`, the font's licence `OFL-Orbitron.txt`, `sheets.lua`, and the `img` folder. Every number, unit and word on the screen is drawn from the Orbitron pictures packed into the sheets in `img`.
    - Keep the radio plugged in until the computer has finished and ejected it. If the copy stops halfway, copy again: only what is missing needs to go.
-3. Updating an earlier copy: delete the old `WIDGETS/MIRATZLR/img` folder first, then copy. That way no pictures from another version are left behind (earlier test builds had over a thousand single pictures there). Keep the `.pos` files in `MIRATZLR`: they hold each model's locked and last known position.
+3. Updating an earlier copy: delete the old `WIDGETS/MIRATZLR/img` folder first, then copy. That way no pictures from another version are left behind (earlier test builds had over a thousand single pictures there). Keep the `.pos` files in `MIRATZLR`: they hold each model's locked and last known position. Coming from a version before the Display and Theme settings: the settings moved, and the radio keeps them by position, so open the widget settings on each screen and set them again. Until you do, Display, Theme, Speed type and Record sounds may show a number instead of a word: pick a word from the list. Removing the widget and adding it again also gives clean defaults.
 4. Leave out any `.pos` or `.luac` file. Those come from the simulator. The radio makes its own.
 5. Eject the drive on the computer, then unplug the cable.
 
@@ -50,29 +50,29 @@ Do this for each model you fly long range.
 
 Open the widget's settings from the same screen.
 
+- **Display:** Cards (default) or Dashboard.
+  - **Cards:** six tiles, the QR code and the home arrow, the LQ and battery bars.
+  - **Dashboard:** a telemetry-overlay look: a speed gauge with the flight time and cell under it, and FLIGHT, POWER and RADIO groups. When the link is lost, the groups give way to the QR code of the last position and the home arrow. In interactive mode, LOCK POS, UNLOCK, MAX and BACK are in the top bar. Only the 800 × 480 version has it; the others keep Cards.
+- **Theme:** House, Cyber or Amber.
 - **Cells: set this for every model** (for example 4 for a 4S quad). Leave it at 0 to have the widget guess when telemetry connects.
   - The widget guesses only when one cell count from 1S to 6S fits 3.5–4.35 V a cell.
   - Otherwise the tile shows **PACK V** and the bar shows **Cells?**.
   - A flat 4S plugged in at 13.0 V (3.25 V a cell) looks like a full 3S (4.33 V a cell), so a set value is always safer.
-- **Front:** Cards (default) or Dashboard.
-  - **Cards:** six tiles, the QR code and the home arrow, the LQ and battery bars.
-  - **Dashboard:** a telemetry-overlay look: a speed gauge with the flight time and cell under it, and FLIGHT, POWER and RADIO groups. When the link is lost, the groups give way to the QR code of the last position and the home arrow. In interactive mode, LOCK POS, UNLOCK, MAX and BACK are in the top bar. Only the 800 × 480 version has it; the others keep the Cards front.
+- **Speed type:** what the speed tile and the top speed show.
+  - **3D** (default): ground speed and climb or sink combined.
+  - **Ground:** ground speed only.
+  - **Air:** iNAV only, with a pitot tube or its virtual pitot. Betaflight sends no airspeed, so the tile shows `--`.
 - **Record sounds:** Off, Tones (default) or Tones + voice.
   - A short rising pair of tones when you beat this flight's top speed (high), height (middle) or distance from home (low).
   - It sounds only after you had dropped back from the old peak (10 km/h, 10 m or 50 m) and then passed it, so a long climb doesn't beep all the way up. Nothing under 40 km/h, 20 m or 200 m.
   - Tones + voice also speaks the new value (needs the voice pack on the SD card).
-- **Colours:** House, Cyber or Amber.
 - **Tile 1–6:** the defaults are:
   - Top row: 3D speed, Traveled, Altitude.
   - Bottom row: Flight time, Avg cell, Vario.
 
   Any of the 15 values can go in any tile. The top speed and the farthest distance from home are in the MAX window. The distance from home right now is under the map.
-- **Speed type:** what the speed tile and the top speed show.
-  - **3D** (default): ground speed and climb or sink combined.
-  - **Ground:** ground speed only.
-  - **Air:** iNAV only, with a pitot tube or its virtual pitot. Betaflight sends no airspeed, so the tile shows `--`.
-- **BatWarn / BatCrit:** volts a cell × 100. The defaults, 350 and 330, mean 3.50 V and 3.30 V.
-- **LqWarn / LqCrit:** link quality in %. The defaults are 70 and 50. A 0 counts as unset and gives the defaults, so LQ warnings can't be switched off by accident.
+- **Battery amber / Battery red:** volts a cell × 100. The defaults, 350 and 330, mean 3.50 V and 3.30 V.
+- **LQ amber / LQ red:** link quality in %. The defaults are 70 and 50. A 0 counts as unset and gives the defaults, so LQ warnings can't be switched off by accident.
 
 ## 5. Find the sensors
 

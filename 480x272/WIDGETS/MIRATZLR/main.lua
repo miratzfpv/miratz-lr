@@ -48,30 +48,34 @@ local MIN_W, MIN_H = 440, 250   -- the smallest zone the layout fits (480 x 272 
 
 -- ------------------------------------------------------------------ settings
 
+-- Shown in this order in the widget settings. Models store the values by
+-- position, not by name, so a model set up with an older order gets mixed
+-- values after an update: set the widget up again (see the CHANGELOG).
 local options = {
+  { "Display", CHOICE, 1, { "Cards", "Dashboard" } },
+  { "Theme",   CHOICE, 1, { "House", "Cyber", "Amber" } },
+  { "Cells",   VALUE, 0,   0,   14 },    -- 0 = detect from the voltage
+  { "Speed",   CHOICE, 1, L.SPEED_TYPES },
+  { "RecSound", CHOICE, 2, { "Off", "Tones", "Tones + voice" } },
   { "Tile1", CHOICE, L.DEFAULT_TILES[1], L.TILES },
   { "Tile2", CHOICE, L.DEFAULT_TILES[2], L.TILES },
   { "Tile3", CHOICE, L.DEFAULT_TILES[3], L.TILES },
   { "Tile4", CHOICE, L.DEFAULT_TILES[4], L.TILES },
   { "Tile5", CHOICE, L.DEFAULT_TILES[5], L.TILES },
   { "Tile6", CHOICE, L.DEFAULT_TILES[6], L.TILES },
-  { "Cells",   VALUE, 0,   0,   14 },    -- 0 = detect from the voltage
   { "BatWarn", VALUE, 350, 300, 420 },   -- volts per cell x100
   { "BatCrit", VALUE, 330, 280, 400 },
   { "LqWarn",  VALUE, 70,  1,   100 },   -- from 1: a stored 0 would switch LQ warnings off
   { "LqCrit",  VALUE, 50,  1,   100 },
-  { "Colours", CHOICE, 1, { "House", "Cyber", "Amber" } },
-  { "Speed",   CHOICE, 1, L.SPEED_TYPES },   -- new settings go last: models store them by position
-  { "Layout",  CHOICE, 1, { "Cards", "Dashboard" } },
-  { "RecSound", CHOICE, 2, { "Off", "Tones", "Tones + voice" } },
 }
 
 local NAMES = {
+  Display = "Display", Theme = "Theme", Cells = "Cells (0 = auto)",
+  Speed = "Speed type", RecSound = "Record sounds",
   Tile1 = "Tile 1 (top left)", Tile2 = "Tile 2 (top middle)", Tile3 = "Tile 3 (top right)",
   Tile4 = "Tile 4 (bottom left)", Tile5 = "Tile 5 (bottom middle)", Tile6 = "Tile 6 (bottom right)",
-  Cells = "Cells (0 = auto)", BatWarn = "Battery amber (V/cell x100)",
-  BatCrit = "Battery red (V/cell x100)", LqWarn = "LQ amber (%)", LqCrit = "LQ red (%)",
-  Colours = "Colours", Speed = "Speed type", Layout = "Front", RecSound = "Record sounds",
+  BatWarn = "Battery amber (V/cell x100)", BatCrit = "Battery red (V/cell x100)",
+  LqWarn = "LQ amber (%)", LqCrit = "LQ red (%)",
 }
 local function translate(name) return NAMES[name] or name end
 
@@ -93,9 +97,9 @@ local function readConfig(o)
     batCrit = opt(o, "BatCrit", 330, 280, 400) / 100,
     lqWarn = opt(o, "LqWarn", 70, 1, 100),
     lqCrit = opt(o, "LqCrit", 50, 1, 100),
-    colours = opt(o, "Colours", 1, 1, 3),
+    colours = opt(o, "Theme", 1, 1, 3),
     speed = opt(o, "Speed", 1, 1, #L.SPEED_TYPES),
-    layout = opt(o, "Layout", 1, 1, 2),
+    layout = opt(o, "Display", 1, 1, 2),
     recSound = opt(o, "RecSound", 2, 1, 3),
   }
 end
