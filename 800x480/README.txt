@@ -3,7 +3,7 @@ Miratz LR 800x480: long-range telemetry widget for EdgeTX, by Miratz FPV
 Screen: 800 x 480
 Radios: RadioMaster TX16S MK3
 Runs on a TX16S MK3 with EdgeTX 2.12.6.
-Fronts: Cards or Dashboard (widget setting Front).
+Display: Cards or Dashboard (widget setting Display).
 Needs EdgeTX 2.12 (made and tested on 2.12.6), GPS on the drone, CRSF telemetry.
 
 Install

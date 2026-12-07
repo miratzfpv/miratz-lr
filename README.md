@@ -4,7 +4,7 @@
 
 Six big tiles you pick yourself, a Google Maps QR code of the drone's last position, a home arrow with bearing and distance, LQ and battery bars, and a records window, all in the Orbitron font. Made for long range, and for finding the drone after a crash.
 
-![Cards front in flight, 800 × 480](screenshots/800x480-cards-flight.png)
+![Cards display in flight, 800 × 480](screenshots/800x480-cards-flight.png)
 
 I fly long range over Dalmatia and wanted one screen that shows what matters mid-flight and gets me back to the drone when things go wrong. So I made one. 🚁
 
@@ -24,22 +24,22 @@ Copy only the version for your screen. Each holds only the pictures its screen u
 | [`480x320`](480x320) | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 15 | beta: TX15 simulator |
 | [`480x272`](480x272) | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 11 | beta: V16 simulator |
 
-- **800 × 480:** the full design: the largest numbers, and a choice of the Cards or Dashboard front.
-- **480 × 320:** Cards front. The top line becomes two rows (coordinates and satellites, then the status), and each bar's text sits above a thin bar.
+- **800 × 480:** the full design: the largest numbers, and a choice of the Cards or Dashboard display.
+- **480 × 320:** Cards display. The top line becomes two rows (coordinates and satellites, then the status), and each bar's text sits above a thin bar.
 - **480 × 272:** as 480 × 320, with a slightly smaller QR code so the home arrow and MAX keep a usable size. It needs the whole screen: App mode, or the top bar off.
 
-## Two fronts: Cards and Dashboard
+## Two displays: Cards and Dashboard
 
-The 800 × 480 version has two looks, called fronts. Both show the same flight, records and recovery position.
+The 800 × 480 version has two displays. Both show the same flight, records and recovery position.
 
 | Cards (default) | Dashboard |
 | --- | --- |
-| ![Cards front](screenshots/800x480-cards-flight.png) | ![Dashboard front](screenshots/800x480-dashboard-flight.png) |
+| ![Cards display](screenshots/800x480-cards-flight.png) | ![Dashboard display](screenshots/800x480-dashboard-flight.png) |
 | Six tiles you choose, the QR code and home arrow always on screen, LQ and battery bars. | A speed gauge with this flight's top speed marked, the flight time and cell voltage, and FLIGHT, POWER and RADIO groups. When the link drops, the groups give way to the QR code and the home arrow. |
 
-**To switch:** open the screen's setup on the radio, tap the Miratz LR zone, open its **widget settings** and set **Display** to Cards or Dashboard. The screen changes as soon as you leave the settings. Each screen remembers its own front, so you can add two screens, one with each.
+**To switch:** open the screen's setup on the radio, tap the Miratz LR zone, open its **widget settings** and set **Display** to Cards or Dashboard. The screen changes as soon as you leave the settings. Each screen remembers its own display, so you can add two screens, one with each.
 
-The 480 × 320 and 480 × 272 versions have the Cards front only. Set to Dashboard, they still show Cards.
+The 480 × 320 and 480 × 272 versions have the Cards display only. Set to Dashboard, they still show Cards.
 
 Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait screens (Flysky NV14, EL18, NB4+). On a screen or zone that's too small, the widget says so instead of drawing a broken layout.
 
@@ -52,8 +52,8 @@ Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait s
 - A QR code of the recovery position, always on screen. Scan it with a phone and Google Maps opens there.
 - A home arrow, north up, from home (where you armed) to the drone, with bearing and distance. It doesn't turn as you turn, because the radio has no compass.
 - An LQ bar with RSSI, and a battery bar per cell. A warning turns its tile and bar amber, critical turns them red.
-- Three colour schemes: House (orange and teal), Cyber (magenta and lime), Amber.
-- Dashboard front (800 × 480 only): a speed gauge with this flight's top speed marked, and FLIGHT, POWER and RADIO groups.
+- Three themes: House (orange and teal), Cyber (magenta and lime), Amber.
+- Dashboard display (800 × 480 only): a speed gauge with this flight's top speed marked, and FLIGHT, POWER and RADIO groups.
 
 **During and after a flight**
 
@@ -73,13 +73,13 @@ Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait s
 
 - Made for Betaflight. iNAV and ArduPilot are detected, so they never show wrong data. Telemetry over CRSF (ExpressLRS, Crossfire).
 - Cell count from the voltage, or set per model.
-- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 14,440 of 20,000).
+- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 15,720 of 20,000).
 
 | | |
 | --- | --- |
 | ![Interactive mode with a locked position](screenshots/800x480-cards-interactive-locked.png) | ![Records window](screenshots/800x480-records.png) |
 | ![Link lost](screenshots/800x480-cards-link-lost.png) | ![Dashboard, link lost](screenshots/800x480-dashboard-link-lost.png) |
-| ![Cyber scheme](screenshots/800x480-cyber-flight.png) | ![Amber scheme, battery warning](screenshots/800x480-amber-warning.png) |
+| ![Cyber theme](screenshots/800x480-cyber-flight.png) | ![Amber theme, battery warning](screenshots/800x480-amber-warning.png) |
 | ![480 × 320](screenshots/480x320-cards-flight.png) | ![480 × 272](screenshots/480x272-cards-flight.png) |
 
 The screenshots above are rendered from the widget's own code with simulated telemetry. [`480x272-v16-simulator.jpg`](screenshots/480x272-v16-simulator.jpg) is Companion's V16 simulator, without telemetry.
@@ -93,7 +93,7 @@ The screenshots above are rendered from the widget's own code with simulated tel
 ## Install
 
 1. Back up your SD card.
-2. Copy the `MIRATZLR` folder of your version (inside its `WIDGETS` folder) into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and your other widgets would go. It is a handful of small files (about 0.3 MB), so the copy should take seconds. Keep the radio plugged in until the computer has ejected it.
+2. Download the zip for your screen from [Releases](https://github.com/miratzfpv/miratz-lr/releases) and unzip it (or use the version's folder in this repository). Copy the `MIRATZLR` folder (inside `WIDGETS`) into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and your other widgets would go. It is a handful of small files (about 0.3 MB), so the copy should take seconds. Keep the radio plugged in until the computer has ejected it.
 3. On the radio: add a screen, choose the App mode layout (one zone, full screen) and pick **Miratz LR**.
 4. In the widget's settings, set **Cells** for this model.
 5. Telemetry page: **Discover new sensors** with the drone powered (props off).

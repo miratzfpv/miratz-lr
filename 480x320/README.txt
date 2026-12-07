@@ -3,7 +3,7 @@ Miratz LR 480x320: long-range telemetry widget for EdgeTX, by Miratz FPV
 Screen: 480 x 320
 Radios: RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV
 Beta: runs in the EdgeTX 2.12.6 TX15 simulator, not yet run on a real radio.
-Cards front only.
+Cards display only.
 Needs EdgeTX 2.12 (made and tested on 2.12.6), GPS on the drone, CRSF telemetry.
 
 Install
