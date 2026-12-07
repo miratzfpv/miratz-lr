@@ -10,23 +10,39 @@ local L = loadScript(DIR .. "logic.lua")()
 -- Numbers and units are drawn in Orbitron, the cyber font, from PNG glyphs
 -- (fontgen/make_glyphs.py), as Lua widgets can only use the built-in fonts.
 local G = loadScript(DIR .. "glyphs.lua")()
-local IMG = DIR .. "img/"
--- A package for a smaller screen carries only the pictures that screen uses
--- (tools/edgetx/package.py). One file of each set tells whether it's there.
-local function have(path)
-  local f = io.open(path, "r")
-  if f then io.close(f); return true end
-  return false
+-- The pictures are packed into a few sheets, img/<sheet>.png, so a copy to the
+-- radio is a handful of files (tools/edgetx/package.py). sheets.lua says where
+-- each one sits: AT[group][name] = sheet * 2^20 + y * 1024 + x; its size is
+-- in glyphs.lua. A package for a smaller screen carries only the pictures that
+-- screen uses, so a missing group means a set that isn't there.
+local SH = loadScript(DIR .. "sheets.lua")()
+local AT = SH.at
+local SHEET, SW, SHT = {}, SH.w, SH.h
+for i, f in ipairs(SH.f) do SHEET[i] = DIR .. "img/" .. f .. ".png" end
+local function sheetOf(group)   -- the sheet a group's pictures are on
+  for _, p in pairs(AT[group] or {}) do return p // 1048576 end
 end
 local SIZE_ORDER = {}   -- value sizes on the card, largest first
 for _, k in ipairs({ "L", "M", "S" }) do
-  if have(IMG .. "w/" .. k .. "0.png") then SIZE_ORDER[#SIZE_ORDER + 1] = k end
+  if AT["w" .. k] then SIZE_ORDER[#SIZE_ORDER + 1] = k end
 end
+local S_VALUES = sheetOf("w" .. (SIZE_ORDER[1] or "L"))   -- values and units, every size and ink
 -- text sizes: main text (white, every character) and small text (dim)
-local TEXT_MAIN = { A = have(IMG .. "x/Aw0.png"), B = have(IMG .. "x/Bw0.png") }
-local TEXT_SMALL = have(IMG .. "x/Bd0.png")
+local TEXT_MAIN = { A = AT.xAw ~= nil, B = AT.xBw ~= nil }
+local TEXT_SMALL = AT.xBd ~= nil
 local DASH_ON_CARD = {}
-for _, u in ipairs({ 16, 14 }) do DASH_ON_CARD[u] = have(IMG .. "d" .. u .. "/co0.png") end
+for _, u in ipairs({ 16, 14 }) do DASH_ON_CARD[u] = AT["d" .. u] ~= nil end
+
+-- A picture: an empty image exactly its size (it shows nothing itself and
+-- takes no taps, so it can sit over a button) holding the whole sheet, moved
+-- so the picture shows through: LVGL clips children to their parent. The
+-- sheet is decoded once and stays in LVGL's image cache while it is drawn.
+local function pic(p, x, y, w, h, visible)
+  local s = p // 1048576
+  return { type = "image", x = x, y = y, w = w, h = h, visible = visible,
+    children = { { type = "image", x = -(p % 1024), y = -(p // 1024 % 1024), w = SW[s], h = SHT[s],
+      file = SHEET[s] } } }
+end
 local REC_ROWS = 6   -- rows in the records window (L.records)
 local MIN_W, MIN_H = 440, 250   -- the smallest zone the layout fits (480 x 272 in App mode)
 
@@ -121,11 +137,9 @@ local LEVEL_COLOUR = { ok = C_TEXT, warn = C_WARN, crit = C_CRIT, dim = C_DIM }
 -- the colour fontgen flattened the grey label images onto.
 local PANEL = { 20, 20, 22 }
 local C_PANEL = lcd.RGB(PANEL[1], PANEL[2], PANEL[3])
-local C_TEAL, C_ORANGE = lcd.RGB(18, 181, 166), lcd.RGB(255, 90, 31)
+local C_ORANGE = lcd.RGB(255, 90, 31)               -- a cell warning (fontgen's c set, ink o)
 local C_UNLIT = lcd.RGB(36, 36, 38)                 -- white at 7 % on the panel
-local C_RULE = lcd.RGB(19, 76, 72)                  -- teal at 35 % on the panel
 local C_NAME = lcd.RGB(98, 98, 98)                  -- the craft name, white at 35 %
-local INK_COLOUR = { w = C_TEAL, o = C_ORANGE, r = C_CRIT }   -- cell blocks by level
 
 local function rgb(c, f)
   f = f or 1
@@ -144,8 +158,23 @@ local function palette(n)
   }
   pal.bar = { ok = pal.ok, warn = C_WARN, crit = C_CRIT }
   -- the Orbitron text's ink for each colour it is drawn in (glyphs.lua X)
-  pal.inks = { [C_TEXT] = "w", [C_DIM] = "d", [C_NAME] = "d", [C_WARN] = "k", [C_CRIT] = "r", [C_TEAL] = "t",
+  pal.inks = { [C_TEXT] = "w", [C_DIM] = "d", [C_NAME] = "d", [C_WARN] = "k", [C_CRIT] = "r",
                [pal.arrow] = p.arrowInk, [pal.label] = p.ink }
+  -- the Dashboard: its coloured pictures in the second colour (FLIGHT, KM/H,
+  -- a rising climb) and the accent (units), by the same ink letters
+  pal.inkS, pal.inkA = p.arrowInk, p.ink
+  local function onPanel(c, a)   -- c at opacity a on the panel (images and shapes can't fade)
+    return lcd.RGB(math.floor(PANEL[1] + (c[1] - PANEL[1]) * a + 0.5), math.floor(PANEL[2] + (c[2] - PANEL[2]) * a + 0.5),
+                   math.floor(PANEL[3] + (c[3] - PANEL[3]) * a + 0.5))
+  end
+  pal.rule = onPanel(p.second, 0.35)   -- group rules, the arrow's circle
+  pal.blocks = { w = pal.ok, o = C_ORANGE, r = C_CRIT }   -- cell blocks by the cell's ink
+  -- the speed gauge's segments, from the second colour to the accent
+  pal.gauge = function(f)
+    local a, b = p.second, p.accent
+    return lcd.RGB(math.floor(a[1] + (b[1] - a[1]) * f + 0.5), math.floor(a[2] + (b[2] - a[2]) * f + 0.5),
+                   math.floor(a[3] + (b[3] - a[3]) * f + 0.5))
+  end
   return pal
 end
 
@@ -248,14 +277,15 @@ local function layoutRun(text, first, maxW, x, bottom, ink, right)
     if started and runWidth(text, G[k]) <= maxW then key = k; break end
   end
   local gs = G[key]
-  local r = { n = 0, files = {}, xs = {}, ws = {}, h = gs.h, y = bottom - gs.h }
+  local r = { n = 0, pk = {}, xs = {}, ws = {}, h = gs.h, y = bottom - gs.h }
   local cx = right and (x - runWidth(text, gs)) or x
+  local at = AT[ink .. key]
   for i = 1, #text do
     local ch = string.sub(text, i, i)
     local f = G.files[ch]
     if f then
       r.n = r.n + 1
-      r.files[r.n] = IMG .. ink .. "/" .. key .. f .. ".png"
+      r.pk[r.n] = at[f]
       r.xs[r.n], r.ws[r.n] = cx, gs.w[ch]
       cx = cx + gs.w[ch]
     end
@@ -263,9 +293,10 @@ local function layoutRun(text, first, maxW, x, bottom, ink, right)
   return r
 end
 
-local function unitFile(key, unit, folder)
+-- where a unit's picture sits (nil: none)
+local function unitPk(key, unit, folder)
   local f = L.UNIT_FILES[unit]
-  return f and (IMG .. (folder or "u") .. "/" .. key .. f .. ".png") or nil
+  return f and AT[(folder or "u") .. key][f] or nil
 end
 
 -- The dashboard's glyph runs: set s (speed), v (values), c (cell), g (grey),
@@ -284,20 +315,32 @@ local function dashRun(dg, key, ink, text, x, base, align)
   local w = 0
   for i = 1, #text do w = w + (set.w[string.sub(text, i, i)] or 0) end
   if align == "c" then x = x - math.floor(w / 2) elseif align == "r" then x = x - w end
-  local r = { n = 0, files = {}, xs = {}, ws = {}, h = set.h, y = base - set.h, w = w }
+  local r = { n = 0, pk = {}, xs = {}, ws = {}, h = set.h, y = base - set.h, w = w }
   for i = 1, #text do
     local ch = string.sub(text, i, i)
     local cw = set.w[ch]
-    if cw and only and not only[ch] then cw = nil end
     if cw then
       r.n = r.n + 1
-      r.files[r.n] = dg.dir .. key .. ink .. G.dfiles[ch] .. ".png"
+      r.pk[r.n] = dg.at[key .. ink .. G.dfiles[ch]]
       r.xs[r.n], r.ws[r.n] = x, cw
       x = x + cw
     end
   end
   cache[id] = r
   return r
+end
+
+-- A Dashboard word's picture. FLIGHT, KM/H and the units come in each
+-- scheme's colour (glyphs.lua: f has %s for the ink, c says which colour,
+-- s second or a accent); the lookup is kept per build.
+local function wordAt(dg, wd)
+  if not wd.c then return dg.at[wd.f] end
+  local pk = dg.wpk[wd]
+  if not pk then
+    pk = dg.at[string.format(wd.f, wd.c == "s" and dg.inkS or dg.inkA)]
+    dg.wpk[wd] = pk
+  end
+  return pk
 end
 
 local KMH_WORD = { "KM/H 3D", "KM/H GND", "KM/H AIR" }
@@ -310,7 +353,7 @@ local function computeDash(wgt, t)
   local dg, v = wgt.dg, wgt.view
   local d = L.dash(wgt.st, wgt.cfg, t)
   local words = G.D[dg.u].words
-  local dv = v.dash
+  local dv, pal = v.dash, wgt.pal
   dv.speed = dashRun(dg, "s", "", d.speed, dg.cx, dg.speedBase, "c")
   dv.lit = math.floor(d.frac * dg.segs + 0.5)
   if d.peak then
@@ -328,19 +371,20 @@ local function computeDash(wgt, t)
   dv.second = dashRun(dg, "g", "", d.secondText, left + sw.w + dg.space, dg.secondBase, "l")
   dv.time = dashRun(dg, "v", "w", d.time, dg.cx, dg.timeBase, "c")
   dv.blocks = math.floor(d.cellFrac * 8 + 0.5)
-  dv.blockColour = INK_COLOUR[d.cellInk] or C_TEAL
+  dv.blockColour = pal.blocks[d.cellInk] or pal.ok
   dv.cell = dashRun(dg, "c", d.cellInk, d.cellText, dg.cellX, dg.cellBase, "l")
   for gi, grp in ipairs(d.groups) do
     for k, row in ipairs(grp[2]) do
       local rv = dv.rows[(gi - 1) * 4 + k]
       local x, base = dg.gx[gi], dg.valueBase[k]
-      rv.run = dashRun(dg, "v", row[4], row[2], x, base, "l")
+      local ink = row[4] == "t" and dg.inkS or row[4]   -- a rising climb: the scheme's second colour
+      rv.run = dashRun(dg, "v", ink, row[2], x, base, "l")
       local wd = row[3] ~= "" and words[row[3]] or nil
       if wd then
-        rv.unitFile, rv.unitW, rv.unitH = dg.dir .. wd.f .. ".png", wd.w, wd.h
+        rv.unitPk, rv.unitW, rv.unitH = wordAt(dg, wd), wd.w, wd.h
         rv.unitX, rv.unitY = x + rv.run.w + dg.unitGap, base - wd.asc
       else
-        rv.unitFile = nil
+        rv.unitPk = nil
       end
     end
   end
@@ -370,9 +414,8 @@ end
 -- as Orbitron glyph images too: glyphs.lua X, size A (body) or B (small), one
 -- ink per colour (wgt.pal.inks). Only on screens 700 px wide or more; smaller
 -- ones keep the radio's font. A changing line is registered in wgt.texts and
--- laid out after each computeView; its glyph slots read t.run.
+-- laid out after each computeView and rebuilt in its area when it changes.
 local XRUNS, nXRuns = {}, 0
-local XPATHS = {}   -- size .. ink -> character -> image path
 local KEPT_RUNS = {}
 -- Inks with only a few characters (glyphs.lua `only`), as sets
 local ONLY = {}
@@ -384,7 +427,7 @@ for sz, set in pairs(G.X) do
   end
 end
 
-local NO_RUN = { n = 0, files = {}, xs = {}, ws = {}, h = 1, y = 0, w = 0 }
+local NO_RUN = { n = 0, pk = {}, xs = {}, ws = {}, h = 1, y = 0, w = 0 }
 
 -- keep: a line that never changes, kept apart so the changing ones (a new
 -- run for every new position) don't push it out
@@ -400,18 +443,15 @@ local function textRun(sz, ink, text, x, base, align, keep)
   if not string.find(set.inks, ink, 1, true) then ink = string.sub(set.inks, 1, 1) end
   local only = ONLY[sz .. ink]   -- nil: this ink has every character
   local s = string.gsub(text, "\194\176", "@")   -- the degree sign
-  local w, n, files, xs, ws = 0, 0, {}, {}, {}
-  local paths = XPATHS[sz .. ink]
-  if not paths then paths = {}; XPATHS[sz .. ink] = paths end
+  local w, n, pk, xs, ws = 0, 0, {}, {}, {}
+  local at = AT["x" .. sz .. ink]
   for i = 1, #s do
     local ch = string.sub(s, i, i)
     local cw = set.w[ch]
     if cw and only and not only[ch] then cw = nil end
     if cw then
       n = n + 1
-      local f = paths[ch]
-      if not f then f = IMG .. "x/" .. sz .. ink .. G.xfiles[ch] .. ".png"; paths[ch] = f end
-      files[n], xs[n], ws[n] = f, w, cw
+      pk[n], xs[n], ws[n] = at[G.xfiles[ch]], w, cw
       w = w + cw
     else
       w = w + set.space
@@ -419,38 +459,49 @@ local function textRun(sz, ink, text, x, base, align, keep)
   end
   if align == "c" then x = x - w // 2 elseif align == "r" then x = x - w end
   for i = 1, n do xs[i] = xs[i] + x end
-  r = { n = n, files = files, xs = xs, ws = ws, h = set.h, y = base - set.asc, w = w }
+  r = { n = n, pk = pk, xs = xs, ws = ws, h = set.h, y = base - set.asc, w = w }
   if keep then KEPT_RUNS[id] = r else XRUNS[id] = r end
   return r
 end
 
 local function val(f) if type(f) == "function" then return f() end return f end
 
--- Changing lines are laid out at most twice a second each. A line in its own
--- box (t.box) is rebuilt there as plain images when it changes, so a frame in
--- which nothing changed costs nothing; at most two lines are rebuilt a frame.
--- A line drawn by glyph slots (over a button: a box there would take the tap)
--- just gets its new run.
+-- Changing lines are laid out at most twice a second each. Each sits in its
+-- own area (an empty image: it takes no taps, so it can sit over a button)
+-- and is rebuilt there as pictures when it changes, so a frame in which
+-- nothing changed costs nothing. A title (wgt.pics) is rebuilt the same way.
+-- At most REBUILD pictures are built a frame; the rest wait for the next.
 local TEXT_EVERY = 0.5
+local REBUILD = 32
 
 local function drawTexts(wgt, now)
-  local inks, rebuilt = wgt.pal.inks, 0
+  local inks, built = wgt.pal.inks, 0
+  for _, a in ipairs(wgt.pics or {}) do
+    local p, w, h = a.get()
+    if p ~= a.p then
+      local area = wgt.ui and wgt.ui[a.name]
+      if area and built < REBUILD then
+        built = built + 1
+        lvgl.clear(area)
+        if p then lvgl.build(area, { pic(p, 0, 0, w, h) }) end
+        a.p = p
+      end
+    end
+  end
   for _, t in ipairs(wgt.texts or {}) do
     if now >= (t.due or 0) then
       local r = textRun(t.sz, inks[val(t.col)] or "w", val(t.get) or "", t.x, t.base, t.align)
       if r ~= t.run then
-        local box = t.box and wgt.ui and wgt.ui[t.box]
-        if t.box and not box then
-          r = nil                       -- its box isn't built yet: try next frame
-        elseif box then
-          if rebuilt >= 2 then break end
-          rebuilt = rebuilt + 1
-          local imgs = {}
-          for i = 1, r.n do
-            imgs[i] = { type = "image", x = r.xs[i] - t.bx, y = r.y - t.by, w = r.ws[i], h = r.h, file = r.files[i] }
-          end
-          lvgl.clear(box)
-          lvgl.build(box, imgs)
+        local area = wgt.ui and wgt.ui[t.area]
+        if not area then
+          r = nil                       -- its area isn't built yet: try next frame
+        else
+          if built > 0 and built + r.n > REBUILD then break end
+          built = built + r.n
+          local pics, bx, by = {}, t.bx, t.by
+          for i = 1, r.n do pics[i] = pic(r.pk[i], r.xs[i] - bx, r.y - by, r.ws[i], r.h) end
+          lvgl.clear(area)
+          lvgl.build(area, pics)
         end
         t.run = r
       end
@@ -468,25 +519,31 @@ local function anchor(o, set)
 end
 local ALIGN = { c = CENTER, r = RIGHT }
 
--- Glyph slots: n images showing a run's characters. Every function here runs
--- every frame, so a slot has as few as it can:
--- * no visible function: past the run's end the file is "", and EdgeTX's
---   StaticImage shows nothing for an empty source;
--- * with fw and h (a frame as wide as the set's widest glyph and exactly as
---   tall), no size function either: StaticImage centres the image in its frame
---   and scales it by the smaller ratio, here exactly 1 (static.cpp, 2.12.6).
---   Runs whose size class can change (tiles, records) keep a size function.
-local function glyphSlots(ui, getRun, n, fw, h)
+-- Glyph slots: n pictures showing a run's characters, every one from sheet s.
+-- A slot is a frame as big as its glyph (pos and size functions) holding the
+-- sheet, moved by a third function; past the run's end the frame goes off
+-- the zone, so no visible function is needed. These run every frame.
+-- With fw and h (the dashboard's digits) the frame is fw x h, the set's
+-- widest glyph: the sheet leaves each of them a cell that wide, transparent
+-- right of the glyph (package.py), so there is no size function to run.
+local OFF = -400
+local function glyphSlots(ui, getRun, n, s, fw, h)
+  local sw, sh, file = SW[s], SHT[s], SHEET[s]
   for i = 1, n do
-    local o = { type = "image", x = 0, y = 0, w = fw or 1, h = h or 1,
+    local o = { type = "image", x = OFF, y = 0, w = fw or 1, h = h or 1,
       pos = function()
         local r = getRun()
         local x = r and r.xs[i]
-        if not x then return 0, 0 end
-        if fw then return x - (fw - r.ws[i]) // 2, r.y end
-        return x, r.y
+        if x then return x, r.y end
+        return OFF, 0
       end,
-      file = function() local r = getRun(); return (r and r.files[i]) or "" end }
+      children = { { type = "image", x = 0, y = 0, w = sw, h = sh, file = file,
+        pos = function()
+          local r = getRun()
+          local p = r and r.pk[i]
+          if p then return -(p % 1024), -(p // 1024 % 1024) end
+          return 0, 0
+        end } } }
     if not fw then
       o.size = function() local r = getRun(); return (r and r.ws[i]) or 1, (r and r.h) or 1 end
     end
@@ -504,9 +561,38 @@ local function frameW(set)
   return set.fw
 end
 
+-- One changing picture from sheet s: get() gives where it sits in the sheet,
+-- x, y, w and h, or nothing when there is none.
+local function picSlot(ui, s, get)
+  ui[#ui + 1] = { type = "image", x = OFF, y = 0, w = 1, h = 1,
+    pos = function()
+      local p, x, y = get()
+      if p then return x, y end
+      return OFF, 0
+    end,
+    size = function()
+      local p, _, _, w, h = get()
+      if p then return w, h end
+      return 1, 1
+    end,
+    children = { { type = "image", x = 0, y = 0, w = SW[s], h = SHT[s], file = SHEET[s],
+      pos = function()
+        local p = get()
+        if p then return -(p % 1024), -(p // 1024 % 1024) end
+        return 0, 0
+      end } } }
+end
+
+-- A picture that changes now and then (a tile's title): rebuilt in an area of
+-- its own when get() gives another; get() returns where it sits, w and h.
+local function picArea(wgt, ui, x, y, w, h, get)
+  local a = { name = "pic" .. (#wgt.pics + 1), get = get }
+  wgt.pics[#wgt.pics + 1] = a
+  ui[#ui + 1] = { type = "image", name = a.name, x = x, y = y, w = w, h = h, children = {} }
+end
+
 -- a line that changes: o.get and o.col give the text and its colour; o.y and
--- o.font only for the radio's font. o.slots: draw it with o.slots glyph slots
--- instead of a box (over a button).
+-- o.font only for the radio's font
 local function textLine(wgt, ui, o)
   if not wgt.geo.orb then
     ui[#ui + 1] = { type = "label", x = o.x, y = o.y, w = o.w, text = o.get, color = o.col, font = o.font,
@@ -518,15 +604,11 @@ local function textLine(wgt, ui, o)
   local x, base = anchor(o, set)
   local t = { get = o.get, col = o.col, sz = sz, x = x, base = base, align = o.align or "l" }
   wgt.texts[#wgt.texts + 1] = t
-  if o.slots then
-    glyphSlots(ui, function() return t.run end, o.slots, frameW(set), set.h)
-    return
-  end
-  t.box, t.bx, t.by = "text" .. #wgt.texts, o.x, base - set.asc
-  ui[#ui + 1] = { type = "box", name = t.box, x = t.bx, y = t.by, w = o.w, h = set.h, children = {} }
+  t.area, t.bx, t.by = "text" .. #wgt.texts, o.x, base - set.asc
+  ui[#ui + 1] = { type = "image", name = t.area, x = t.bx, y = t.by, w = o.w, h = set.h, children = {} }
 end
 
--- a line that never changes: plain images, no functions to run each frame
+-- a line that never changes: plain pictures, no functions to run each frame
 local function staticText(wgt, ui, text, colour, o)
   if not wgt.geo.orb then
     ui[#ui + 1] = { type = "label", x = o.x, y = o.y, w = o.w, text = text, color = colour, font = o.font,
@@ -537,7 +619,7 @@ local function staticText(wgt, ui, text, colour, o)
   local x, base = anchor(o, G.X[sz])
   local r = textRun(sz, wgt.pal.inks[colour] or "w", text, x, base, o.align or "l", true)
   for i = 1, r.n do
-    ui[#ui + 1] = { type = "image", x = r.xs[i], y = r.y, w = r.ws[i], h = r.h, file = r.files[i], visible = o.visible }
+    ui[#ui + 1] = pic(r.pk[i], r.xs[i], r.y, r.ws[i], r.h, o.visible)
   end
 end
 
@@ -574,6 +656,29 @@ local function titleSizeAll(g, tiles)
     if k and (best == nil or rank[k] > rank[best]) then best = k end
   end
   return best
+end
+
+-- the records window's rows: only while it is open, and like the values at
+-- most 5 times a second
+local function recordsView(wgt, t)
+  local g, v, st, cfg = wgt.geo, wgt.view, wgt.st, wgt.cfg
+  if wgt.recordsOpen and g and g.pop and t - (wgt.recAt or -1) >= 0.2 then
+    wgt.recAt = t
+    local title, rows = L.records(st, t, cfg)
+    v.recTitle = title
+    v.recRows = v.recRows or {}
+    local pop = g.pop
+    for i, r in ipairs(rows) do
+      local rr = v.recRows[i] or {}
+      v.recRows[i] = rr
+      rr.name = r[1]
+      local up = unitPk(pop.size, r[3])
+      local uw = up and G[pop.size].unitW[r[3]] or 0
+      rr.unitPk, rr.unitW = up, math.max(uw, 1)
+      rr.unitX = pop.unitX
+      rr.run = layoutRun(r[2], pop.size, pop.valueW, pop.unitX - 12, pop.rowY[i] + G[pop.size].h, "w", true)
+    end
+  end
 end
 
 local function computeView(wgt, t)
@@ -619,14 +724,15 @@ local function computeView(wgt, t)
       -- the title in Orbitron; a title with no image falls back to the radio's font
       local slug, tsz = G.tslug[label], g.titleSz
       if tsz and not titleFits(g, tsz, label) then tsz = titleSize(g, label) end
-      tv.titleFile = slug and tsz and (IMG .. "t/" .. tsz .. tink .. "_" .. slug .. ".png") or nil
+      local tset = slug and tsz and AT["t" .. tsz .. tink]
+      tv.titlePk = tset and tset[slug] or nil
       tv.titleW, tv.titleH = tsz and G.T[tsz].w[label] or 1, tsz and G.T[tsz].h or 1
       local col, row = (i - 1) % 3, (i - 1) // 3
       local x = col * g.tileW + g.inset
       local bottom = g.topH + row * g.tileH + g.valueBottom
       tv.run = layoutRun(text, g.size, g.tileW - 2 * g.inset, x, bottom, ink)
-      tv.unitFile = unitFile(g.size, unit, uink)
-      tv.unitW = tv.unitFile and G[g.size].unitW[unit] or 1
+      tv.unitPk = unitPk(g.size, unit, uink)
+      tv.unitW = tv.unitPk and G[g.size].unitW[unit] or 1
     end
   end
   local s, slevel = L.status(st, t)
@@ -656,24 +762,7 @@ local function computeView(wgt, t)
   -- grey without a home (NO HOME), like the other empty values
   v.arrowColour = (stale or not st.home) and C_DIM or P.arrow
 
-  -- only while shown, and like the values at most 5 times a second
-  if wgt.recordsOpen and g and g.pop and t - (wgt.recAt or -1) >= 0.2 then
-    wgt.recAt = t
-    local title, rows = L.records(st, t, cfg)
-    v.recTitle = title
-    v.recRows = v.recRows or {}
-    local pop = g.pop
-    for i, r in ipairs(rows) do
-      local rr = v.recRows[i] or {}
-      v.recRows[i] = rr
-      rr.name = r[1]
-      local uf = unitFile(pop.size, r[3])
-      local uw = uf and G[pop.size].unitW[r[3]] or 0
-      rr.unitFile, rr.unitW = uf, math.max(uw, 1)
-      rr.unitX = pop.unitX
-      rr.run = layoutRun(r[2], pop.size, pop.valueW, pop.unitX - 12, pop.rowY[i] + G[pop.size].h, "w", true)
-    end
-  end
+  recordsView(wgt, t)
 end
 
 local buildUi -- forward
@@ -866,8 +955,6 @@ local function clearPinAsk(wgt)
   })
 end
 
--- n image slots that draw the glyph run getRun() returns (see layoutRun).
--- Each slot is sized to its glyph so EdgeTX draws it 1:1 without scaling.
 local NO_ROW = { name = "", unitW = 1 }   -- a records row before the window first opens
 
 -- records window over everything, built once with the full-screen view and
@@ -885,9 +972,9 @@ local function recordsBox(wgt, ui)
   -- a backdrop over the whole screen: the window is all there is to see, and
   -- a tap outside it closes it too instead of reaching LOCK POS or BACK
   kids[#kids + 1] = { type = "button", name = "backdrop", x = 0, y = 0, w = W, h = H, text = "",
-    color = C_BG, cornerRadius = 0, press = close }
+    color = C_BG, cornerRadius = 0, press = close, longpress = close }
   kids[#kids + 1] = { type = "button", name = "popup", x = pop.x, y = pop.y, w = pop.w, h = pop.h, text = "",
-    color = C_POPUP, cornerRadius = 10, press = close }
+    color = C_POPUP, cornerRadius = 10, press = close, longpress = close }
   local title = { x = pop.x + 24, y = pop.titleY, w = pop.w - 48, mid = pop.titleY + 13 }
   if g.orb then
     -- "RECORDS", then THIS FLIGHT or LAST FLIGHT shown by the title
@@ -903,22 +990,33 @@ local function recordsBox(wgt, ui)
     textLine(wgt, kids, { x = title.x, y = title.y, w = title.w, col = C_LABEL,
       get = function() return v.recTitle or "" end })
   end
-  -- the row names don't change while the screen stands (a new speed type rebuilds it)
-  local _, names = L.records(wgt.st, now(), wgt.cfg)
-  for i = 1, REC_ROWS do
-    local function rr() return (v.recRows and v.recRows[i]) or NO_ROW end
-    staticText(wgt, kids, names[i][1], C_TEXT, { x = pop.x + 24, y = pop.rowY[i] + ps.h - 22,
-      w = math.floor(pop.w * 0.45), base = pop.rowY[i] + ps.h })
-    glyphSlots(kids, function() return rr().run end, 5)
-    kids[#kids + 1] = { type = "image", x = pop.right - 1, y = pop.rowY[i] + ps.h - ps.unitH + 4, w = 1, h = ps.unitH,
-      size = function() return rr().unitW, ps.unitH end,
-      pos = function() return rr().unitX or pop.unitX, pop.rowY[i] + ps.h - ps.unitH + 4 end,
-      file = function() return rr().unitFile or "" end, visible = function() return rr().unitFile ~= nil end }
-  end
-  staticText(wgt, kids, "tap to close", C_DIM, { x = pop.x + 24, y = pop.footY, w = pop.w - 48, align = "c",
-    sz = wgt.geo.small, mid = pop.footY + 8, font = SMLSIZE })
   ui[#ui + 1] = { type = "box", name = "records", x = 0, y = 0, w = W, h = H,
     visible = function() return wgt.recordsOpen == true end, children = kids }
+  -- The rows are built into a layer of their own over the window when it
+  -- opens, in a frame of their own, and cleared when it closes (see refresh):
+  -- built with the window in one frame, they went over the CPU budget in the
+  -- tests, and while it is closed they cost nothing. An image layer takes no
+  -- touches, so taps reach the window.
+  ui[#ui + 1] = { type = "image", name = "recRows", x = 0, y = 0, w = W, h = H, children = {} }
+  wgt.recRowsFn = function()
+    local rows = {}
+    -- the row names don't change while the screen stands (a new speed type rebuilds it)
+    local _, names = L.records(wgt.st, now(), wgt.cfg)
+    for i = 1, REC_ROWS do
+      local function rr() return (v.recRows and v.recRows[i]) or NO_ROW end
+      staticText(wgt, rows, names[i][1], C_TEXT, { x = pop.x + 24, y = pop.rowY[i] + ps.h - 22,
+        w = math.floor(pop.w * 0.45), base = pop.rowY[i] + ps.h })
+      glyphSlots(rows, function() return rr().run end, 5, S_VALUES)
+      local unitY = pop.rowY[i] + ps.h - ps.unitH + 4
+      picSlot(rows, S_VALUES, function()
+        local r = rr()
+        return r.unitPk, r.unitX or pop.unitX, unitY, r.unitW, ps.unitH
+      end)
+    end
+    staticText(wgt, rows, "tap to close", C_DIM, { x = pop.x + 24, y = pop.footY, w = pop.w - 48, align = "c",
+      sz = wgt.geo.small, mid = pop.footY + 8, font = SMLSIZE })
+    return rows
+  end
 end
 
 -- the top bar: coordinates (outside interactive mode, where they are a
@@ -955,13 +1053,16 @@ local function topTexts(wgt, ui, full)
 end
 
 -- a button whose label is Orbitron images on top (they take no touches, so
--- the tap reaches the button); named by its label for lvgl.build's refs
+-- the tap reaches the button); named by its label for lvgl.build's refs.
+-- Every button runs its action on a long press too: EdgeTX counts a press of
+-- about 0.4 s as a long press and then skips the tap, so a slow tap did
+-- nothing (seen in the TX15 simulator, 2.12.6).
 local function textButton(wgt, ui, o, label)
   local b = { type = "button", name = o.name or label, x = o.x, y = o.y, w = o.w, h = o.h, color = o.color,
-    textColor = C_TEXT, cornerRadius = 8, press = o.press, active = o.active,
+    textColor = C_TEXT, cornerRadius = 8, press = o.press, longpress = o.press, active = o.active,
     text = wgt.geo.orb and "" or (o.text or label) }
   ui[#ui + 1] = b
-  local at = { x = o.x, y = o.y, w = o.w, align = "c", mid = o.y + o.h // 2, slots = 26 }
+  local at = { x = o.x, y = o.y, w = o.w, align = "c", mid = o.y + o.h // 2 }
   if o.text then   -- a changing label
     at.get, at.col = o.text, C_TEXT
     if wgt.geo.orb then textLine(wgt, ui, at) end
@@ -1014,16 +1115,14 @@ local function mainScreen(wgt, full)
     ui[#ui + 1] = { type = "rectangle", x = x + 4, y = y + 4, w = g.tileW - 8, h = g.tileH - 8,
       filled = true, rounded = 8,
       color = function() return tv.box or C_BG end, visible = function() return tv.box ~= nil end }
-    ui[#ui + 1] = { type = "image", x = x + g.inset, y = y + pad + 6, w = 1, h = G.T[g.size].h,
-      size = function() return tv.titleW or 1, tv.titleH or 1 end,
-      file = function() return tv.titleFile or "" end, visible = function() return tv.titleFile ~= nil end }
+    picArea(wgt, ui, x + g.inset, y + pad + 6, g.tileW - 2 * g.inset, G.T[g.size].h,
+      function() return tv.titlePk, tv.titleW, tv.titleH end)
     ui[#ui + 1] = { type = "label", x = x + g.inset, y = y + pad + 4, w = g.tileW - 2 * g.inset,
       text = function() return tv.label end, color = function() return tv.labelColour or C_LABEL end,
-      visible = function() return tv.titleFile == nil end }
-    glyphSlots(ui, function() return tv.run end, 5)
-    ui[#ui + 1] = { type = "image", x = x + g.inset, y = y + g.unitY, w = 1, h = gs.unitH,
-      size = function() return tv.unitW, gs.unitH end,
-      file = function() return tv.unitFile or "" end, visible = function() return tv.unitFile ~= nil end }
+      visible = function() return tv.titlePk == nil end }
+    glyphSlots(ui, function() return tv.run end, 5, S_VALUES)
+    local ux, uy = x + g.inset, y + g.unitY
+    picSlot(ui, S_VALUES, function() return tv.unitPk, ux, uy, tv.unitW, gs.unitH end)
     -- no telemetry, or lost: a see-through panel greys the value and unit
     -- (EdgeTX images can't be tinted)
     ui[#ui + 1] = { type = "rectangle", x = x + pad, y = y + g.valueBottom - gs.h - 8,
@@ -1058,14 +1157,15 @@ local function mainScreen(wgt, full)
   local mw, mh = math.min(g.maxW, 120), math.max(g.compact and 2 * g.ar or 44, 2 * g.ar - 8)
   local mx, my = g.maxX + math.floor((g.maxW - mw) / 2), g.acy - math.floor(mh / 2)
   if full then
+    local function open() wgt.recordsOpen, wgt.recAt = true, nil end
     ui[#ui + 1] = { type = "button", name = "maxBtn", x = mx, y = my, w = mw, h = mh, text = "",
-      color = C_BTN, cornerRadius = 8, press = function() wgt.recordsOpen, wgt.recAt = true, nil end }
+      color = C_BTN, cornerRadius = 8, press = open, longpress = open }
   else
     ui[#ui + 1] = { type = "rectangle", x = mx, y = my, w = mw, h = mh, filled = true, rounded = 8, color = C_BTN }
   end
   local ww = gs.wordW["MAX"]
-  ui[#ui + 1] = { type = "image", x = mx + math.floor((mw - ww) / 2), y = my + math.floor((mh - gs.unitH) / 2),
-    w = ww, h = gs.unitH, file = IMG .. "u/" .. g.size .. "max.png" }
+  ui[#ui + 1] = pic(AT["u" .. g.size].max, mx + math.floor((mw - ww) / 2), my + math.floor((mh - gs.unitH) / 2),
+    ww, gs.unitH)
   -- bottom: bars, or the controls in interactive mode
   local by = H - g.botH
   if full then
@@ -1115,13 +1215,13 @@ local function mainScreen(wgt, full)
       end
     end
   end
-  -- the records window is put together and built a frame later (see buildUi)
+  -- the records window is put together and built in the next frame (see buildUi)
   local function rec()
     local list = {}
     recordsBox(wgt, list)
     return list
   end
-  return ui, full and rec or nil
+  return ui, full and { rec } or nil
 end
 
 
@@ -1140,7 +1240,7 @@ end
 
 local function dashGeometry(W, H, u, topH)
   local function U(x) return math.floor(x * u + 0.5) end
-  local d = { u = u, dir = IMG .. "d" .. u .. "/", topH = topH, runs = {}, nRuns = 0 }
+  local d = { u = u, at = AT["d" .. u], s = sheetOf("d" .. u), topH = topH, runs = {}, nRuns = 0, wpk = {} }
   d.w, d.h, d.cut = U(48.2), U(25.4), U(2.4)
   d.x0 = math.floor((W - d.w) / 2)
   d.y0 = topH + math.floor((H - topH - d.h) / 2)
@@ -1180,11 +1280,9 @@ local function dashGeometry(W, H, u, topH)
   return d
 end
 
-local function wordImage(ui, dg, word, x, base, extra)
+local function wordImage(ui, dg, word, x, base)
   local wd = G.D[dg.u].words[word]
-  local o = { type = "image", x = x, y = base - wd.asc, w = wd.w, h = wd.h, file = dg.dir .. wd.f .. ".png" }
-  for k, val in pairs(extra or {}) do o[k] = val end
-  ui[#ui + 1] = o
+  ui[#ui + 1] = pic(wordAt(dg, wd), x, base - wd.asc, wd.w, wd.h)
 end
 
 local function dashTopBar(wgt, ui, full)
@@ -1231,10 +1329,10 @@ local function dashScreen(wgt, full)
   ui[#ui + 1] = { type = "rectangle", x = x0, y = y0, w = dg.w, h = dg.h, filled = true, color = C_PANEL }
   ui[#ui + 1] = { type = "triangle", color = C_BG,
     pts = { { x0 + dg.w - dg.cut, y0 }, { x0 + dg.w, y0 }, { x0 + dg.w, y0 + dg.cut } } }
-  -- speed gauge: segment k lights teal to orange as the speed passes it
+  -- speed gauge: segment k lights from the second colour to the accent
+  -- (House: teal to orange) as the speed passes it
   for k = 0, dg.segs - 1 do
-    local f = k / (dg.segs - 1)
-    local lit = lcd.RGB(math.floor(18 + 237 * f + 0.5), math.floor(181 - 91 * f + 0.5), math.floor(166 - 135 * f + 0.5))
+    local lit = wgt.pal.gauge(k / (dg.segs - 1))
     local a = math.floor(dg.a0 + dg.sweep * (k + 0.14) / dg.segs + 0.5) % 360
     local b = math.floor(dg.a0 + dg.sweep * (k + 0.86) / dg.segs + 0.5) % 360
     ui[#ui + 1] = { type = "arc", x = dg.cx, y = dg.cy, radius = dg.rOut, thickness = dg.th,
@@ -1245,23 +1343,23 @@ local function dashScreen(wgt, full)
     startAngle = function() return dv.tickA or 0 end, endAngle = function() return dv.tickB or 1 end,
     visible = function() return dv.tickA ~= nil end }
   local DS = G.D[dg.u]
-  glyphSlots(ui, function() return dv.speed end, 3, frameW(DS.s), DS.s.h)
+  glyphSlots(ui, function() return dv.speed end, 3, dg.s, frameW(DS.s), DS.s.h)
   local function word(get, base, x)
-    ui[#ui + 1] = { type = "image", x = 0, y = 0, w = 1, h = 1,
-      size = function() local wd = get(); return wd.w, wd.h end,
-      pos = function() local wd = get(); return x(wd), base - wd.asc end,
-      file = function() return dg.dir .. get().f .. ".png" end }
+    picSlot(ui, dg.s, function()
+      local wd = get()
+      return wordAt(dg, wd), x(wd), base - wd.asc, wd.w, wd.h
+    end)
   end
   word(function() return dv.kmh end, dg.kmhBase, function(wd) return dg.cx - math.floor(wd.w / 2) end)
   word(function() return dv.secondWord end, dg.secondBase, function() return dv.secondX end)
-  glyphSlots(ui, function() return dv.second end, 3, frameW(DS.g), DS.g.h)
-  glyphSlots(ui, function() return dv.time end, 5, frameW(DS.v), DS.v.h)
+  glyphSlots(ui, function() return dv.second end, 3, dg.s, frameW(DS.g), DS.g.h)
+  glyphSlots(ui, function() return dv.time end, 5, dg.s, frameW(DS.v), DS.v.h)
   for k = 1, 8 do
     ui[#ui + 1] = { type = "rectangle", x = dg.bx + (k - 1) * dg.blockStep, y = dg.blockY, w = dg.blockW,
       h = dg.blockH, filled = true,
       color = function() return (k <= (dv.blocks or 0)) and dv.blockColour or C_UNLIT end }
   end
-  glyphSlots(ui, function() return dv.cell end, 5, frameW(DS.c), DS.c.h)
+  glyphSlots(ui, function() return dv.cell end, 5, dg.s, frameW(DS.c), DS.c.h)
   -- the rest is put together and built in later frames (see buildUi): the
   -- groups, the dim overlays and the link-lost box, then the records window
   local first = ui
@@ -1271,15 +1369,12 @@ local function dashScreen(wgt, full)
     for gi, title in ipairs({ "FLIGHT", "POWER", "RADIO" }) do
       local gx = dg.gx[gi]
       wordImage(ui, dg, title, gx, dg.headBase)
-      ui[#ui + 1] = { type = "rectangle", x = gx, y = dg.ruleY, w = dg.ruleW, h = dg.ruleH, filled = true, color = C_RULE }
+      ui[#ui + 1] = { type = "rectangle", x = gx, y = dg.ruleY, w = dg.ruleW, h = dg.ruleH, filled = true, color = wgt.pal.rule }
       for k = 1, 4 do
         local rv = dv.rows[(gi - 1) * 4 + k]
         wordImage(ui, dg, DASH_LABELS[gi][k], gx, dg.labelBase[k])
-        glyphSlots(ui, function() return rv.run end, 6, frameW(DS.v), DS.v.h)
-        ui[#ui + 1] = { type = "image", x = 0, y = 0, w = 1, h = 1,
-          size = function() return rv.unitW or 1, rv.unitH or 1 end,
-          pos = function() return rv.unitX or 0, rv.unitY or 0 end,
-          file = function() return rv.unitFile or "" end, visible = function() return rv.unitFile ~= nil end }
+        glyphSlots(ui, function() return rv.run end, 6, dg.s, frameW(DS.v), DS.v.h)
+        picSlot(ui, dg.s, function() return rv.unitPk, rv.unitX, rv.unitY, rv.unitW, rv.unitH end)
       end
     end
     staticText(wgt, ui, wgt.modelName or "", C_NAME, { x = x0 + dg.w - 260, y = y0 + dg.h - 26,
@@ -1300,8 +1395,8 @@ local function dashScreen(wgt, full)
       { type = "box", name = "qrBox", x = dg.qx, y = dg.qy, w = dg.q, h = dg.q, children = {} },
     }
     staticText(wgt, kids, "LINK LOST", C_CRIT, { x = col.x, y = dg.qy, w = col.w, align = "c", mid = dg.qy + 12 })
-    kids[#kids + 1] = { type = "circle", x = a.acx, y = a.acy, radius = a.ar, thickness = 2, color = C_RULE }
-    staticText(wgt, kids, "N", C_TEAL, { x = a.acx - 6, y = a.acy - a.ar - 20, w = 12, align = "c", sz = wgt.geo.small,
+    kids[#kids + 1] = { type = "circle", x = a.acx, y = a.acy, radius = a.ar, thickness = 2, color = wgt.pal.rule }
+    staticText(wgt, kids, "N", wgt.pal.label, { x = a.acx - 6, y = a.acy - a.ar - 20, w = 12, align = "c", sz = wgt.geo.small,
       mid = a.acy - a.ar - 12, font = SMLSIZE })
     kids[#kids + 1] = { type = "triangle", pts = function() return arrowPoints(wgt) end,
       color = function() return v.arrowColour end,
@@ -1317,7 +1412,9 @@ local function dashScreen(wgt, full)
     recordsBox(wgt, rec)
     return rec
   end
-  return first, part2, full and part3 or nil
+  local later = { part2 }
+  if full then later[2] = part3 end
+  return first, later
 end
 
 local function bigQrScreen(wgt)
@@ -1341,12 +1438,13 @@ end
 
 buildUi = function(wgt)
   wgt.full = lvgl.isFullScreen()
-  wgt.texts = {}
+  wgt.texts, wgt.pics, wgt.recBuilt = {}, {}, false
   if not wgt.full then wgt.bigQr, wgt.recordsOpen = false, false end
   wgt.geo = geometry(wgt.zone.w, wgt.zone.h)
   local u, topH
   if wgt.cfg.layout == 2 then u, topH = dashScale(wgt.zone.w, wgt.zone.h) end
   wgt.dg = u and dashGeometry(wgt.zone.w, wgt.zone.h, u, topH) or nil
+  if wgt.dg then wgt.dg.inkS, wgt.dg.inkA = wgt.pal.inkS, wgt.pal.inkA end
   wgt.arrowGeo = nil
   wgt.builtColours, wgt.builtLayout, wgt.builtSpeed = wgt.cfg.colours, wgt.cfg.layout, wgt.cfg.speed
   wgt.buildCount = (wgt.buildCount or 0) + 1
@@ -1377,17 +1475,17 @@ buildUi = function(wgt)
   -- the Dashboard went over the 20,000 instruction limit when interactive mode
   -- opened (2.12.6 simulator): lvgl.build runs each new object's functions,
   -- and the frame runs them all again after refresh().
-  local ui, l2, l3
+  local ui, later
   if wgt.bigQr then
     ui = bigQrScreen(wgt)
   elseif wgt.dg then
     wgt.qrSize = wgt.dg.q
-    ui, l2, l3 = dashScreen(wgt, wgt.full)    -- then the groups and lost box, then the records
+    ui, later = dashScreen(wgt, wgt.full)    -- then the groups and lost box, then the records
   else
     wgt.qrSize = wgt.geo.qrOuter
-    ui, l2 = mainScreen(wgt, wgt.full)         -- then the records window
+    ui, later = mainScreen(wgt, wgt.full)    -- then the records window, then its rows
   end
-  wgt.later = l2 and { l2, l3 } or nil
+  wgt.later = later
   wgt.ui = lvgl.build(ui)
   wgt.needBuild = false
   if not wgt.later then rebuildQr(wgt) end
@@ -1447,6 +1545,21 @@ local function refresh(wgt, event, touchState)
   end
   if wgt.later then
     buildLater(wgt)
+    return
+  end
+  -- The records rows: built when the window opens, cleared when it closes.
+  -- Their values come first, in a frame of their own, then the rows: both in
+  -- one frame went over the CPU budget in the tests.
+  if wgt.ui.recRows and (wgt.recordsOpen == true) ~= wgt.recBuilt then
+    if not wgt.recordsOpen then
+      wgt.recBuilt = false
+      lvgl.clear(wgt.ui.recRows)
+    elseif wgt.recAt == nil then
+      recordsView(wgt, now())
+    else
+      wgt.recBuilt = true
+      lvgl.build(wgt.ui.recRows, wgt.recRowsFn())
+    end
     return
   end
   tick(wgt)

@@ -16,13 +16,13 @@ Lose the link and the screen keeps the last known position: coordinates, QR code
 
 ## Versions
 
-Copy only the version for your screen. Each holds only the pictures its screen uses, so it copies to the radio as fast as it can.
+Copy only the version for your screen. Each holds only the pictures its screen uses, packed into a few sheets, so it is 11 to 18 files in all.
 
 | Folder | Screen | Radios (screen size from EdgeTX 2.12.6) | Files | Status |
 | --- | --- | --- | --- | --- |
-| [`800x480`](800x480) | 800 × 480 | RadioMaster TX16S MK3 | 1223 | runs on a TX16S MK3 |
-| [`480x320`](480x320) | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 729 | beta: TX15 simulator |
-| [`480x272`](480x272) | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 585 | beta: V16 simulator |
+| [`800x480`](800x480) | 800 × 480 | RadioMaster TX16S MK3 | 18 | runs on a TX16S MK3 |
+| [`480x320`](480x320) | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 15 | beta: TX15 simulator |
+| [`480x272`](480x272) | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 11 | beta: V16 simulator |
 
 - **800 × 480:** the full design: the largest numbers, and a choice of the Cards or Dashboard front.
 - **480 × 320:** Cards front. The top line becomes two rows (coordinates and satellites, then the status), and each bar's text sits above a thin bar.
@@ -73,7 +73,7 @@ Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait s
 
 - Made for Betaflight. iNAV and ArduPilot are detected, so they never show wrong data. Telemetry over CRSF (ExpressLRS, Crossfire).
 - Cell count from the voltage, or set per model.
-- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 13,790 of 20,000).
+- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 14,440 of 20,000).
 
 | | |
 | --- | --- |
@@ -93,7 +93,7 @@ The screenshots above are rendered from the widget's own code with simulated tel
 ## Install
 
 1. Back up your SD card.
-2. Copy the `MIRATZLR` folder of your version (inside its `WIDGETS` folder) into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and your other widgets would go. Over the radio's USB link this takes several minutes (on the TX16S MK3, about 0.9 s a file). Keep the radio plugged in until the computer has ejected it.
+2. Copy the `MIRATZLR` folder of your version (inside its `WIDGETS` folder) into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and your other widgets would go. It is a handful of small files (about 0.3 MB), so the copy should take seconds. Keep the radio plugged in until the computer has ejected it.
 3. On the radio: add a screen, choose the App mode layout (one zone, full screen) and pick **Miratz LR**.
 4. In the widget's settings, set **Cells** for this model.
 5. Telemetry page: **Discover new sensors** with the drone powered (props off).

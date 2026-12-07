@@ -1,6 +1,6 @@
 # Installing Miratz LR
 
-For EdgeTX colour radios on **EdgeTX 2.12** (made and tested on 2.12.6). Allow 10–25 minutes, most of it the copy. **Do it yourself, with the drone's props off.**
+For EdgeTX colour radios on **EdgeTX 2.12** (made and tested on 2.12.6). Allow 10 minutes. **Do it yourself, with the drone's props off.**
 
 Menu names below are the ones EdgeTX's colour screens use. If a name on your radio differs slightly, choose the closest one. The steps stay the same.
 
@@ -10,11 +10,11 @@ There is one version per screen size, each with only the pictures that screen us
 
 | Folder | Screen | Radios | Files | Copy time* |
 | --- | --- | --- | --- | --- |
-| `800x480` | 800 × 480 | RadioMaster TX16S MK3 | 1223 | about 18 min |
-| `480x320` | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 729 | about 11 min |
-| `480x272` | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 585 | about 8 min |
+| `800x480` | 800 × 480 | RadioMaster TX16S MK3 | 18 | 16 s (measured) |
+| `480x320` | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 15 | under 30 s (estimate) |
+| `480x272` | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 11 | under 30 s (estimate) |
 
-\* At the 0.87 s a file measured on the TX16S MK3 over USB. Other radios may be faster or slower.
+\* 800 × 480: measured on the TX16S MK3 over USB (macOS, 2026-12-07). The others are worked out from the 0.87 s a file measured there; the files are small (0.3 MB in all). Other radios may be faster or slower. The pictures are packed into a few sheets, so each version is a handful of files.
 
 The 800 × 480 version runs on a TX16S MK3. The 480 × 320 version runs in Companion's TX15 simulator, and the 480 × 272 version in its HelloRadioSky V16 simulator, both without telemetry. Neither has run on a real radio yet.
 
@@ -31,9 +31,9 @@ To undo everything later, delete `WIDGETS/MIRATZLR` from the SD card. The widget
 
 1. Open your version's folder, then its `WIDGETS` folder. Inside is `MIRATZLR`.
 2. Copy that **`MIRATZLR` folder** into the `WIDGETS` folder on the SD card. Copy `MIRATZLR`, not `WIDGETS`: on a Mac, Finder replaces a folder of the same name, and the radio's other widgets would go.
-   - It holds `main.lua`, `logic.lua`, `glyphs.lua`, the font's licence `OFL-Orbitron.txt`, and the `img` folder. Every number, unit and word on the screen is drawn from the Orbitron pictures in `img`.
+   - It holds `main.lua`, `logic.lua`, `glyphs.lua`, the font's licence `OFL-Orbitron.txt`, `sheets.lua`, and the `img` folder. Every number, unit and word on the screen is drawn from the Orbitron pictures packed into the sheets in `img`.
    - Keep the radio plugged in until the computer has finished and ejected it. If the copy stops halfway, copy again: only what is missing needs to go.
-3. Updating an earlier copy: delete the old `WIDGETS/MIRATZLR/img` folder first, then copy. That way no pictures from another version are left behind. Keep the `.pos` files in `MIRATZLR`: they hold each model's locked and last known position.
+3. Updating an earlier copy: delete the old `WIDGETS/MIRATZLR/img` folder first, then copy. That way no pictures from another version are left behind (earlier test builds had over a thousand single pictures there). Keep the `.pos` files in `MIRATZLR`: they hold each model's locked and last known position.
 4. Leave out any `.pos` or `.luac` file. Those come from the simulator. The radio makes its own.
 5. Eject the drive on the computer, then unplug the cable.
 
@@ -113,4 +113,4 @@ TX BAT on the Dashboard is the radio's own battery (`tx-voltage`), not a sensor.
    - **BACK** returns to the normal screen.
 5. Unplug the drone. Shortly after, the status turns red: **LOST**, with the age of the last fix. The coordinates and QR code stay on the last position.
 
-If the screen shows boxes and bars but no text or numbers, or "No data" boxes, the `img` folder didn't copy completely: copy `MIRATZLR` again. If it shows a note asking for more room, see step 3. If it shows a Lua error instead, take a photo of it.
+If the screen shows boxes and bars but no text or numbers, or "No data" boxes, the `img` folder or `sheets.lua` didn't copy completely: copy `MIRATZLR` again. If it shows a note asking for more room, see step 3. If it shows a Lua error instead, take a photo of it.

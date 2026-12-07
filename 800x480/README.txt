@@ -10,7 +10,7 @@ Install
 1. Back up the radio's SD card.
 2. Copy the MIRATZLR folder (inside WIDGETS here) into the WIDGETS folder on
    the SD card. Copy MIRATZLR, not WIDGETS: on a Mac, Finder replaces a folder
-   of the same name and the radio's other widgets would go. 1223 files; keep
+   of the same name and the radio's other widgets would go. 18 files; keep
    the radio plugged in until the computer has ejected it.
 3. On the radio: add a screen, choose the App mode layout, pick Miratz LR.
 4. Widget settings: set Cells for this model.
