@@ -28,6 +28,19 @@ Copy only the version for your screen. Each holds only the pictures its screen u
 - **480 × 320:** Cards front. The top line becomes two rows (coordinates and satellites, then the status), and each bar's text sits above a thin bar.
 - **480 × 272:** as 480 × 320, with a slightly smaller QR code so the home arrow and MAX keep a usable size. It needs the whole screen: App mode, or the top bar off.
 
+## Two fronts: Cards and Dashboard
+
+The 800 × 480 version has two looks, called fronts. Both show the same flight, records and recovery position.
+
+| Cards (default) | Dashboard |
+| --- | --- |
+| ![Cards front](screenshots/800x480-cards-flight.png) | ![Dashboard front](screenshots/800x480-dashboard-flight.png) |
+| Six tiles you choose, the QR code and home arrow always on screen, LQ and battery bars. | A speed gauge with this flight's top speed marked, the flight time and cell voltage, and FLIGHT, POWER and RADIO groups. When the link drops, the groups give way to the QR code and the home arrow. |
+
+**To switch:** open the screen's setup on the radio, tap the Miratz LR zone, open its **widget settings** and set **Front** to Cards or Dashboard. The screen changes as soon as you leave the settings. Each screen remembers its own front, so you can add two screens, one with each.
+
+The 480 × 320 and 480 × 272 versions have the Cards front only. Set to Dashboard, they still show Cards.
+
 Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait screens (Flysky NV14, EL18, NB4+). On a screen or zone that's too small, the widget says so instead of drawing a broken layout.
 
 ## Features
@@ -65,8 +78,8 @@ Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait s
 | | |
 | --- | --- |
 | ![Interactive mode with a locked position](screenshots/800x480-cards-interactive-locked.png) | ![Records window](screenshots/800x480-records.png) |
-| ![Link lost](screenshots/800x480-cards-link-lost.png) | ![Dashboard front](screenshots/800x480-dashboard-flight.png) |
-| ![Dashboard, link lost](screenshots/800x480-dashboard-link-lost.png) | ![Amber scheme, battery warning](screenshots/800x480-amber-warning.png) |
+| ![Link lost](screenshots/800x480-cards-link-lost.png) | ![Dashboard, link lost](screenshots/800x480-dashboard-link-lost.png) |
+| ![Cyber scheme](screenshots/800x480-cyber-flight.png) | ![Amber scheme, battery warning](screenshots/800x480-amber-warning.png) |
 | ![480 × 320](screenshots/480x320-cards-flight.png) | ![480 × 272](screenshots/480x272-cards-flight.png) |
 
 The screenshots above are rendered from the widget's own code with simulated telemetry. [`480x272-v16-simulator.jpg`](screenshots/480x272-v16-simulator.jpg) is Companion's V16 simulator, without telemetry.
@@ -94,6 +107,6 @@ The full guide, with every setting, the sensor list and a bench check, is in [IN
 
 - **Orbitron** font: The Orbitron Project Authors, SIL Open Font License 1.1 (`OFL-Orbitron.txt`, in the widget folder).
 - Flight controller and arm detection adapted from **[GPSQR](https://github.com/JoelFPV/GPSQR)**, MIT licence; the notice is in `logic.lua`.
-- Miratz LR itself: [licence to be chosen before publishing].
+- Miratz LR itself: [MIT licence](LICENSE).
 
 Fly safe. See you in the air. ⛰️
