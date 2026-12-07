@@ -12,7 +12,7 @@ Up top: the drone's coordinates, satellites, flight controller, mode and arm sta
 
 Lose the link and the screen keeps the last known position: coordinates, QR code and the arrow from home, with how old the last fix is. Tap **LOCK POS** to hold that position, so a bad fix after a crash can't move it. It is saved to the SD card, so it survives switching the radio off.
 
-> **Status (2026-12-07): beta.** The 800 × 480 version runs on a RadioMaster TX16S MK3 with EdgeTX 2.12.6. The 480 × 320 and 480 × 272 versions run in EdgeTX Companion 2.12.6's TX15 and V16 simulators, without telemetry; they haven't run on a real radio yet. Reports from other radios are welcome: open an issue with a photo.
+> **Status (2026-12-07): beta.** The 800 × 480 version runs on a RadioMaster TX16S MK3 with EdgeTX 2.12.6. The 480 × 320 version runs on a RadioMaster TX15. The 480 × 272 version runs in EdgeTX Companion 2.12.6's V16 simulator, without telemetry; it hasn't run on a real radio yet. Reports from other radios are welcome: open an issue with a photo.
 
 ## Versions
 
@@ -21,7 +21,7 @@ Copy only the version for your screen. Each holds only the pictures its screen u
 | Folder | Screen | Radios (screen size from EdgeTX 2.12.6) | Files | Status |
 | --- | --- | --- | --- | --- |
 | [`800x480`](800x480) | 800 × 480 | RadioMaster TX16S MK3 | 18 | runs on a TX16S MK3 |
-| [`480x320`](480x320) | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 15 | beta: TX15 simulator |
+| [`480x320`](480x320) | 480 × 320 | RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV | 15 | runs on a TX15 |
 | [`480x272`](480x272) | 480 × 272 | RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17 | 11 | beta: V16 simulator |
 
 - **800 × 480:** the full design: the largest numbers, and a choice of the Cards or Dashboard display.

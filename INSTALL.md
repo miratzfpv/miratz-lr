@@ -16,7 +16,7 @@ There is one version per screen size, each with only the pictures that screen us
 
 \* 800 × 480: measured on the TX16S MK3 over USB (macOS, 2026-12-07). The others are worked out from the 0.87 s a file measured there; the files are small (0.3 MB in all). Other radios may be faster or slower. The pictures are packed into a few sheets, so each version is a handful of files.
 
-The 800 × 480 version runs on a TX16S MK3. The 480 × 320 version runs in Companion's TX15 simulator, and the 480 × 272 version in its HelloRadioSky V16 simulator, both without telemetry. Neither has run on a real radio yet.
+The 800 × 480 version runs on a TX16S MK3, and the 480 × 320 version on a RadioMaster TX15. The 480 × 272 version runs in Companion's HelloRadioSky V16 simulator, without telemetry. It hasn't run on a real radio yet.
 
 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait screens aren't supported.
 
