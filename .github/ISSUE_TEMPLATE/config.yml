@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Install guide
+    url: https://github.com/miratzfpv/miratz-lr/blob/main/INSTALL.md
+    about: Every setting, the sensor list and a bench check.
+  - name: Report a safety problem privately
+    url: https://github.com/miratzfpv/miratz-lr/blob/main/SECURITY.md
+    about: Something that could put a flight at risk? Email instead of a public issue.

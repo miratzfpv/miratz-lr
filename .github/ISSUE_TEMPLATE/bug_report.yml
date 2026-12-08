@@ -1,0 +1,65 @@
+name: Bug report
+description: Something on the widget is wrong, missing or frozen.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Miratz LR needs **EdgeTX 2.12.6 or newer**. On older EdgeTX the screen can freeze in flight, so please check the Version page in your radio's settings first.
+  - type: input
+    id: edgetx
+    attributes:
+      label: EdgeTX version
+      description: From the Version page in your radio's settings.
+      placeholder: e.g. 2.12.6
+    validations:
+      required: true
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      placeholder: e.g. RadioMaster TX15
+    validations:
+      required: true
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Widget version folder
+      options:
+        - 800x480
+        - 480x320
+        - 480x272
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Miratz LR version
+      description: The zip's name, or the newest entry in CHANGELOG.md.
+      placeholder: e.g. 0.9.1 beta
+    validations:
+      required: true
+  - type: input
+    id: fc
+    attributes:
+      label: Flight controller and receiver
+      placeholder: e.g. Betaflight 4.5, ExpressLRS 3.5
+  - type: dropdown
+    id: display
+    attributes:
+      label: Display
+      options:
+        - Cards
+        - Dashboard
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw and what you expected. For a freeze or "Script error", say how long into the flight it happened and whether the drone still responded.
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo or screenshot
+      description: Drag a picture of the screen in here if you can.

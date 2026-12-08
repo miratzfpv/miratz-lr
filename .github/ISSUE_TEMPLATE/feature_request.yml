@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea for the widget.
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it in the air?
+      description: Long range, speed runs, finding a downed drone, something else?
+    validations:
+      required: true
+  - type: input
+    id: radio
+    attributes:
+      label: Your radio and screen size
+      placeholder: e.g. TX16S MK3, 800x480

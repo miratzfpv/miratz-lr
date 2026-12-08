@@ -1,0 +1,49 @@
+name: Works on my radio
+description: Tell us Miratz LR runs on your radio, so it can be listed as tested.
+labels: ["radio report"]
+body:
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      placeholder: e.g. Jumper T15
+    validations:
+      required: true
+  - type: input
+    id: edgetx
+    attributes:
+      label: EdgeTX version
+      description: From the Version page in your radio's settings.
+      placeholder: e.g. 2.12.6
+    validations:
+      required: true
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Widget version folder
+      options:
+        - 800x480
+        - 480x320
+        - 480x272
+    validations:
+      required: true
+  - type: checkboxes
+    id: tested
+    attributes:
+      label: What you tried
+      options:
+        - label: It loads and shows the screen
+        - label: Live telemetry from a powered drone (props off)
+        - label: A real flight
+        - label: Interactive mode (LOCK POS, UNLOCK, big QR, MAX)
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo
+      description: A picture of the widget on your radio's screen.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that looked off
