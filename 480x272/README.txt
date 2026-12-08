@@ -4,7 +4,8 @@ Screen: 480 x 272
 Radios: RadioMaster TX16S MK1/MK2; HelloRadioSky V16; Jumper T16, T18; FrSky X10, X12S; iFlight Commando 14; Senduwing H17
 Beta: runs in the EdgeTX 2.12.6 V16 simulator, not yet run on a real radio.
 Cards display only. Needs the whole screen: App mode, or the top bar off.
-Needs EdgeTX 2.12 (made and tested on 2.12.6), GPS on the drone, CRSF telemetry.
+Needs EdgeTX 2.12.6 or newer (older EdgeTX can freeze the screen in flight;
+there the widget shows an update note instead), GPS on the drone, CRSF telemetry.
 
 Install
 1. Back up the radio's SD card.

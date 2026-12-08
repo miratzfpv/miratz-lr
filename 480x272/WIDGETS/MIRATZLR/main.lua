@@ -1,4 +1,4 @@
--- Miratz LR - long-range flight widget for EdgeTX 2.12 (LVGL), built for the
+-- Miratz LR - long-range flight widget for EdgeTX 2.12.6 or newer (LVGL), built for the
 -- RadioMaster TX16S MK3 (800x480). Put it on an App-mode screen; long-press it
 -- for the LOCK POS, UNLOCK and big-QR controls.
 --
@@ -1518,6 +1518,20 @@ buildUi = function(wgt)
     wgt.viewKey = viewKey
   end
   lvgl.clear()
+  -- EdgeTX older than 2.12.6 leaks memory on every redraw (logic.lua, MIN_FW):
+  -- show one still note and never redraw, so the screen can't freeze.
+  if not wgt.fwOk then
+    wgt.qrSize, wgt.later = nil, nil
+    wgt.ui = lvgl.build({
+      { type = "rectangle", x = 0, y = 0, w = wgt.zone.w, h = wgt.zone.h, filled = true, color = C_BG },
+      { type = "label", x = 6, y = 6, w = wgt.zone.w - 12, color = C_TEXT, font = SMLSIZE,
+        text = "Miratz LR needs EdgeTX " .. L.MIN_FW .. " or newer. This radio runs " .. wgt.fwName
+          .. ".\nOlder EdgeTX loses memory each time the numbers change, and the screen"
+          .. " can freeze in flight.\nUpdate EdgeTX, and this screen will work." },
+    })
+    wgt.needBuild = false
+    return
+  end
   -- Smaller than the smallest layout (480 x 272 radios with the top bar on,
   -- 320 x 240 screens, a zone of a split screen): say how to make room
   -- instead of drawing an unreadable screen. Flights are still tracked.
@@ -1576,6 +1590,8 @@ end
 
 local function create(zone, opts)
   local wgt = { zone = zone, options = opts, cfg = readConfig(opts), view = { tiles = {} } }
+  local ver, _, maj, minor, rev = getVersion()
+  wgt.fwOk, wgt.fwName = L.firmwareOk(maj, minor, rev), tostring(ver)
   wgt.pal = palette(wgt.cfg.colours)
   for i = 1, 6 do wgt.view.tiles[i] = { label = "" } end
   wgt.view.dash = { rows = {} }
@@ -1603,7 +1619,7 @@ local function update(wgt, opts)
 end
 
 local function background(wgt)
-  tick(wgt)
+  tick(wgt, not wgt.fwOk)
 end
 
 local function refresh(wgt, event, touchState)
@@ -1614,6 +1630,12 @@ local function refresh(wgt, event, touchState)
   -- went over the CPU limit in the simulator)
   if wgt.needBuild or lvgl.isFullScreen() ~= wgt.full then
     buildUi(wgt)
+    return
+  end
+  -- too old an EdgeTX: the note stands still; the flight and the saved
+  -- position are still tracked, nothing is drawn
+  if not wgt.fwOk then
+    tick(wgt, true)
     return
   end
   if wgt.later then

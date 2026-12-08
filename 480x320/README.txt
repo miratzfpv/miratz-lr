@@ -4,7 +4,8 @@ Screen: 480 x 320
 Radios: RadioMaster TX15, GX15; Jumper T15, T15 Pro, T22; Flysky ST16, PL18, PL18EV
 Runs on a RadioMaster TX15.
 Cards display only.
-Needs EdgeTX 2.12 (made and tested on 2.12.6), GPS on the drone, CRSF telemetry.
+Needs EdgeTX 2.12.6 or newer (older EdgeTX can freeze the screen in flight;
+there the widget shows an update note instead), GPS on the drone, CRSF telemetry.
 
 Install
 1. Back up the radio's SD card.

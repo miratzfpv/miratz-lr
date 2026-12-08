@@ -1,6 +1,6 @@
 # Installing Miratz LR
 
-For EdgeTX colour radios on **EdgeTX 2.12** (made and tested on 2.12.6). Allow 10 minutes. **Do it yourself, with the drone's props off.**
+For EdgeTX colour radios on **EdgeTX 2.12.6 or newer** (made and tested on 2.12.6). Check the Version page in your radio's settings first: older EdgeTX loses memory as the numbers change and the screen can freeze in flight, so there the widget shows an update note instead. Allow 10 minutes. **Do it yourself, with the drone's props off.**
 
 Menu names below are the ones EdgeTX's colour screens use. If a name on your radio differs slightly, choose the closest one. The steps stay the same.
 

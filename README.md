@@ -13,6 +13,8 @@ Up top: the drone's coordinates, satellites, flight controller, mode and arm sta
 Lose the link and the screen keeps the last known position: coordinates, QR code and the arrow from home, with how old the last fix is. Tap **LOCK POS** to hold that position, so a bad fix after a crash can't move it. It is saved to the SD card, so it survives switching the radio off.
 
 > **Status (2026-12-07): beta.** The 800 × 480 version runs on a RadioMaster TX16S MK3 with EdgeTX 2.12.6. The 480 × 320 version runs on a RadioMaster TX15. The 480 × 272 version runs in EdgeTX Companion 2.12.6's V16 simulator, without telemetry; it hasn't run on a real radio yet. Reports from other radios are welcome: open an issue with a photo.
+>
+> **Needs EdgeTX 2.12.6 or newer.** On older EdgeTX the screen can freeze in flight (see [Requirements](#requirements)); from 0.9.1 the widget shows an update note there instead.
 
 ## Versions
 
@@ -86,7 +88,7 @@ The screenshots above are rendered from the widget's own code with simulated tel
 
 ## Needs
 
-- **EdgeTX 2.12.** Made and tested on 2.12.6. Older versions aren't tested.
+- **EdgeTX 2.12.6 or newer.** Check the Version page in your radio's settings first. EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)), and this widget redraws its numbers many times a second in flight. On a TX15 with EdgeTX 2.12.0 the screen froze after a couple of minutes of flying (the quad still flew normally) and the radio had to be powered off. From 0.9.1 the widget checks the version: on older EdgeTX it shows an update note and draws nothing else.
 - A GPS on the drone, and telemetry over CRSF.
 - For the voice in "Tones + voice": EdgeTX's voice pack on the SD card.
 

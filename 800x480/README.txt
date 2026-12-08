@@ -4,7 +4,8 @@ Screen: 800 x 480
 Radios: RadioMaster TX16S MK3
 Runs on a TX16S MK3 with EdgeTX 2.12.6.
 Display: Cards or Dashboard (widget setting Display).
-Needs EdgeTX 2.12 (made and tested on 2.12.6), GPS on the drone, CRSF telemetry.
+Needs EdgeTX 2.12.6 or newer (older EdgeTX can freeze the screen in flight;
+there the widget shows an update note instead), GPS on the drone, CRSF telemetry.
 
 Install
 1. Back up the radio's SD card.

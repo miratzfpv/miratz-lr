@@ -43,6 +43,20 @@ M.TRAVEL_MAX = 150      -- m/s (540 km/h): a faster jump between fixes is a GPS 
 -- airspeed (iNAV only, with a real or virtual pitot; nothing else sends it).
 M.SPEED_TYPES = { "3D", "Ground", "Air" }
 
+-- The oldest EdgeTX the widget runs on. Before 2.12.6 EdgeTX lost memory every
+-- time a Lua widget cleared and rebuilt part of its screen (fixed by PR #7997
+-- in 2.12.6 and 2.11.9; on main, so in 3.0, by PR #7996). This widget redraws
+-- its numbers that way, so in flight the radio's free memory runs out and the
+-- screen freezes after a few minutes (a TX15 on 2.12.0, 2026-12-08).
+M.MIN_FW = "2.12.6"
+-- maj, minor, rev: getVersion()'s third to fifth values
+function M.firmwareOk(maj, minor, rev)
+  if type(maj) ~= "number" or type(minor) ~= "number" or type(rev) ~= "number" then return false end
+  if maj ~= 2 then return maj > 2 end
+  if minor ~= 12 then return minor > 12 end
+  return rev >= 6
+end
+
 -- ------------------------------------------------------------------ geometry
 
 local R_EARTH = 6371000
