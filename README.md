@@ -14,7 +14,7 @@ Lose the link and the screen keeps the last known position: coordinates, QR code
 
 > **Status (2026-12-07): beta.** The 800 × 480 version runs on a RadioMaster TX16S MK3 with EdgeTX 2.12.6. The 480 × 320 version runs on a RadioMaster TX15. The 480 × 272 version runs in EdgeTX Companion 2.12.6's V16 simulator, without telemetry; it hasn't run on a real radio yet. Reports from other radios are welcome: open an issue with a photo.
 >
-> **Needs EdgeTX 2.12.6 or newer.** On older EdgeTX the screen can freeze in flight (see [Requirements](#requirements)); from 0.9.1 the widget shows an update note there instead.
+> **Needs EdgeTX 2.12.6 or newer.** On older EdgeTX the screen can freeze in flight (see [Needs](#needs)); from 0.9.1 the widget shows an update note there instead.
 
 ## Versions
 
