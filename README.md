@@ -88,7 +88,7 @@ The screenshots above are rendered from the widget's own code with simulated tel
 
 ## Needs
 
-- **EdgeTX 2.12.6 or newer.** Check the Version page in your radio's settings first. EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)), and this widget redraws its numbers many times a second in flight. On a TX15 with EdgeTX 2.12.0 the screen froze after a couple of minutes of flying (the quad still flew normally) and the radio had to be powered off. From 0.9.1 the widget checks the version: on older EdgeTX it shows an update note and draws nothing else.
+- **EdgeTX 2.12.6 or newer.** Check the Version page in your radio's settings first. EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)), and this widget redraws its numbers many times a second in flight. A TX15 on EdgeTX 2.12.0 froze its screen after a couple of minutes of flying (the quad still flew normally) and had to be powered off; this leak is the likely cause, not yet confirmed on that radio. From 0.9.1 the widget checks the version: on older EdgeTX it shows an update note and draws nothing else.
 - A GPS on the drone, and telemetry over CRSF.
 - For the voice in "Tones + voice": EdgeTX's voice pack on the SD card.
 

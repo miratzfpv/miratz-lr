@@ -2,7 +2,7 @@
 
 ## 0.9.1 beta (2026-12-08)
 
-- **Needs EdgeTX 2.12.6 or newer.** EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)). This widget redraws its numbers many times a second in flight, so on a TX15 with EdgeTX 2.12.0 the screen froze after a couple of minutes of flying and the radio had to be powered off; the quad still flew normally. On EdgeTX older than 2.12.6 the widget now shows a note asking you to update, and draws nothing else. It still keeps the drone's last position saved on the SD card. If you run 0.9.0 on an older EdgeTX, update EdgeTX or take the widget off your screens.
+- **Needs EdgeTX 2.12.6 or newer.** EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)). This widget redraws its numbers many times a second in flight. A TX15 on EdgeTX 2.12.0 froze its screen after a couple of minutes of flying with 0.9.0 and had to be powered off (the quad still flew normally); this leak is the likely cause, not yet confirmed on that radio. On EdgeTX older than 2.12.6 the widget now shows a note asking you to update, and draws nothing else. It still keeps the drone's last position saved on the SD card. If you run 0.9.0 on an older EdgeTX, update EdgeTX or take the widget off your screens.
 
 ## 0.9.0 beta (2026-12-07)
 
