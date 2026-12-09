@@ -75,7 +75,7 @@ Not supported: 320 × 240 screens (RadioMaster GX10, Flysky PA01) and portrait s
 
 - Made for Betaflight. iNAV and ArduPilot are detected, so they never show wrong data. Telemetry over CRSF (ExpressLRS, Crossfire).
 - Cell count from the voltage, or set per model.
-- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 15,720 of 20,000).
+- Stays under EdgeTX's per-call CPU limit in every view of the tests, which count every Lua instruction (at most 15,830 of 20,000).
 
 | | |
 | --- | --- |

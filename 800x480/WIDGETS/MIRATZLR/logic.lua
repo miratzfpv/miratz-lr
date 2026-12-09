@@ -331,7 +331,9 @@ function M.update(st, inp, now)
   st.sats = inp.sats
   local g = inp.gps
   if type(g) == "table" and M.validPos(g.lat, g.lon) then
-    st.lastPos, st.lastFix = { lat = g.lat, lon = g.lon }, now
+    local lp = st.lastPos   -- updated in place (every other keeper copies it): no table per frame
+    if lp then lp.lat, lp.lon = g.lat, g.lon else st.lastPos = { lat = g.lat, lon = g.lon } end
+    st.lastFix = now
     markDirty(st, now)
     if st.armed then addTravel(st.rec, st.lastPos, now) end
     if st.armed and st.home == nil and (st.sats or 0) >= M.MIN_SATS then
@@ -636,9 +638,18 @@ local function ink(level) return INK[level] or "w" end
 local function num(v, f) if v == nil then return "--" end return fmt(f, v) end
 local function whole(v) if v == nil then return "--" end return fmt("%d", round(v)) end
 
-function M.dash(st, cfg, now)
+-- into: the table a previous call returned, filled again in place (main.lua
+-- calls this 5 times a second; new tables each time were garbage to collect)
+local function row(g, k, label, value, unit, rowInk)
+  local r = g[k]
+  if not r then r = {}; g[k] = r end
+  r[1], r[2], r[3], r[4] = label, value, unit, rowInk
+end
+
+function M.dash(st, cfg, now, into)
   local sp = (cfg and cfg.speed) or 1
-  local d = { kind = sp }
+  local d = into or {}
+  d.kind = sp
   local speed, top = M.speedOf(st, sp), M.topOf(st, sp)
   d.speed = speed and fmt("%d", round(speed)) or "-"
   local scale = M.GAUGE_FULL
@@ -661,27 +672,25 @@ function M.dash(st, cfg, now)
   if climb and climb >= 0.3 then climbInk = "t" elseif climb and climb <= -0.3 then climbInk = "o" end
   local hn, hu = M.splitDist(st.dist)
   local tn, tu = M.splitDist(st.rec.travel)
-  d.groups = {
-    { "FLIGHT", {
-      { "CLIMB", num(climb, "%+.1f"), "m/s", climbInk },
-      { "ALT", whole(st.alt), "m" },
-      { "FROM HOME", hn, hu },
-      { "TRAVELED", tn, tu },
-    } },
-    { "POWER", {
-      { "CURRENT", num(st.curr, "%.1f"), "A" },
-      { "VOLTAGE", num(st.rxbt, "%.1f"), "V" },
-      { "USED", whole(st.capa), "mAh" },
-      { "TX BAT", num(st.txbat, "%.1f"), "V" },
-    } },
-    { "RADIO", {
-      { "LQ", whole(st.lq), "%", ink(M.level(st.lq, cfg.lqWarn, cfg.lqCrit)) },
-      { "RSSI", whole(st.rssi), "dBm", (st.rssi and st.rssi < -95) and "o" or "w" },
-      { "TX POWER", whole(st.tpwr), "mW" },
-      { "SNR", whole(st.snr), "dB" },
-    } },
-  }
-  for _, g in ipairs(d.groups) do
+  local gs = d.groups
+  if not gs then
+    gs = { { "FLIGHT", {} }, { "POWER", {} }, { "RADIO", {} } }
+    d.groups = gs
+  end
+  local f, p, r = gs[1][2], gs[2][2], gs[3][2]
+  row(f, 1, "CLIMB", num(climb, "%+.1f"), "m/s", climbInk)
+  row(f, 2, "ALT", whole(st.alt), "m")
+  row(f, 3, "FROM HOME", hn, hu)
+  row(f, 4, "TRAVELED", tn, tu)
+  row(p, 1, "CURRENT", num(st.curr, "%.1f"), "A")
+  row(p, 2, "VOLTAGE", num(st.rxbt, "%.1f"), "V")
+  row(p, 3, "USED", whole(st.capa), "mAh")
+  row(p, 4, "TX BAT", num(st.txbat, "%.1f"), "V")
+  row(r, 1, "LQ", whole(st.lq), "%", ink(M.level(st.lq, cfg.lqWarn, cfg.lqCrit)))
+  row(r, 2, "RSSI", whole(st.rssi), "dBm", (st.rssi and st.rssi < -95) and "o" or "w")
+  row(r, 3, "TX POWER", whole(st.tpwr), "mW")
+  row(r, 4, "SNR", whole(st.snr), "dB")
+  for _, g in ipairs(gs) do
     for _, row in ipairs(g[2]) do
       row[4] = row[4] or "w"
       if row[2] == "--" then row[3] = "" end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.2 beta (2026-12-09)
+
+- **No more multi-second screen stalls.** On a TX16S MK3 with EdgeTX 2.12.6, 0.9.1 could hold up the radio's screen for seconds: a screen switch, or the USB prompt when plugging in, sometimes waited a long time. The widget deleted and rebuilt about 90 small pictures a second as its numbers changed, and the radio's Lua memory cleanup then took seconds. In a bench test the longest it took was 16 s. 0.9.2 makes its pictures once and moves them when the text changes.
+- Measured on the same radio, in a 37-minute bench test with a simulated flight on a loop:
+  - longest gap between screen frames: 16.3 s with 0.9.1, 0.8 s with 0.9.2 (that one came when the test switched display and theme, which a flight doesn't do)
+  - a full Lua memory cleanup: 0.84 s typical with 0.9.1 and up to 16 s, now 0.04 s typical and at most 0.5 s
+  - Lua memory in use: 950 kB, now 657 kB
+  - no memory loss over the run (PASS)
+- Nothing changes on screen or in the settings. The pictures are the same as 0.9.1: to update from 0.9.1, copying the new `main.lua` and `logic.lua` over the old ones is enough.
+- Tested on the TX16S MK3 (800 × 480). The 480 × 320 and 480 × 272 versions have the same change and pass the same host tests; they haven't had the bench test on a radio yet.
+
 ## 0.9.1 beta (2026-12-08)
 
 - **Needs EdgeTX 2.12.6 or newer.** EdgeTX before 2.12.6 loses memory every time a Lua widget redraws part of its screen (fixed in 2.12.6 by [EdgeTX PR #7997](https://github.com/EdgeTX/edgetx/pull/7997)). This widget redraws its numbers many times a second in flight. A TX15 on EdgeTX 2.12.0 froze its screen after a couple of minutes of flying with 0.9.0 and had to be powered off (the quad still flew normally); this leak is the likely cause, not yet confirmed on that radio. On EdgeTX older than 2.12.6 the widget now shows a note asking you to update, and draws nothing else. It still keeps the drone's last position saved on the SD card. If you run 0.9.0 on an older EdgeTX, update EdgeTX or take the widget off your screens.

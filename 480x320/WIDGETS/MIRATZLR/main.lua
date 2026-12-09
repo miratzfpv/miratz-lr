@@ -43,6 +43,7 @@ local function pic(p, x, y, w, h, visible)
     children = { { type = "image", x = -(p % 1024), y = -(p // 1024 % 1024), w = SW[s], h = SHT[s],
       file = SHEET[s] } } }
 end
+local OFF = -400
 local REC_ROWS = 6   -- rows in the records window (L.records)
 local MIN_W, MIN_H = 440, 250   -- the smallest zone the layout fits (480 x 272 in App mode)
 
@@ -198,30 +199,36 @@ end
 
 local function num(v) if type(v) == "number" then return v end return nil end
 
+local function sensor(ids, name)
+  local id = ids[name]
+  if id == nil then return nil end
+  return getValue(id)
+end
+
+-- One table, filled again each frame (logic.lua copies what it needs): no
+-- new table or function per frame for the garbage collector.
+local INP = {}
 local function readInputs(wgt)
-  local ids = wgt.ids
-  local function val(name)
-    local id = ids[name]
-    if id == nil then return nil end
-    return getValue(id)
-  end
-  local lq = num(val("RQly"))
-  local r1, r2 = num(val("1RSS")), num(val("2RSS"))
-  local txbat = num(val("tx-voltage"))   -- the radio's own battery
+  local ids, inp = wgt.ids, INP
+  local lq = num(sensor(ids, "RQly"))
+  local r1, r2 = num(sensor(ids, "1RSS")), num(sensor(ids, "2RSS"))
   local link
   if lq ~= nil then link = lq > 0 else link = (r1 or 0) ~= 0 or (r2 or 0) ~= 0 end
-  if not link then return { link = false, txbat = txbat } end
-  local fm = val("FM")
-  return {
-    link = true,
-    fm = (type(fm) == "string") and fm or nil,
-    gps = val("GPS"), sats = num(val("Sats")),
-    gspd = num(val("GSpd")), vspd = num(val("VSpd")), aspd = num(val("ASpd")),
-    alt = num(val("Alt")), galt = num(val("GAlt")),
-    rxbt = num(val("RxBt")), capa = num(val("Capa")),
-    lq = lq, rssi1 = r1, rssi2 = r2,
-    curr = num(val("Curr")), tpwr = num(val("TPWR")), snr = num(val("RSNR")), txbat = txbat,
-  }
+  inp.link, inp.txbat = link, num(sensor(ids, "tx-voltage"))   -- the radio's own battery
+  inp.lq, inp.rssi1, inp.rssi2 = lq, r1, r2
+  if not link then
+    inp.fm, inp.gps, inp.sats, inp.gspd, inp.vspd, inp.aspd, inp.alt, inp.galt = nil, nil, nil, nil, nil, nil, nil, nil
+    inp.rxbt, inp.capa, inp.curr, inp.tpwr, inp.snr = nil, nil, nil, nil, nil
+    return inp
+  end
+  local fm = sensor(ids, "FM")
+  inp.fm = (type(fm) == "string") and fm or nil
+  inp.gps, inp.sats = sensor(ids, "GPS"), num(sensor(ids, "Sats"))
+  inp.gspd, inp.vspd, inp.aspd = num(sensor(ids, "GSpd")), num(sensor(ids, "VSpd")), num(sensor(ids, "ASpd"))
+  inp.alt, inp.galt = num(sensor(ids, "Alt")), num(sensor(ids, "GAlt"))
+  inp.rxbt, inp.capa = num(sensor(ids, "RxBt")), num(sensor(ids, "Capa"))
+  inp.curr, inp.tpwr, inp.snr = num(sensor(ids, "Curr")), num(sensor(ids, "TPWR")), num(sensor(ids, "RSNR"))
+  return inp
 end
 
 -- ------------------------------------------------------------------ saved position (per model)
@@ -273,7 +280,13 @@ local function runWidth(text, gs)
   return w
 end
 
-local function layoutRun(text, first, maxW, x, bottom, ink, right)
+-- into: the caller's previous run, reused in place (no new tables) and left
+-- as it is when nothing it depends on changed.
+local function layoutRun(text, first, maxW, x, bottom, ink, right, into)
+  if into and into.text == text and into.first == first and into.maxW == maxW and into.x0 == x
+     and into.bottom == bottom and into.ink == ink and into.right == right then
+    return into
+  end
   local key = SIZE_ORDER[#SIZE_ORDER]
   local started = false
   for _, k in ipairs(SIZE_ORDER) do
@@ -281,7 +294,9 @@ local function layoutRun(text, first, maxW, x, bottom, ink, right)
     if started and runWidth(text, G[k]) <= maxW then key = k; break end
   end
   local gs = G[key]
-  local r = { n = 0, pk = {}, xs = {}, ws = {}, h = gs.h, y = bottom - gs.h }
+  local r = into or { pk = {}, xs = {}, ws = {} }
+  r.n, r.h, r.y = 0, gs.h, bottom - gs.h
+  r.text, r.first, r.maxW, r.x0, r.bottom, r.ink, r.right = text, first, maxW, x, bottom, ink, right
   local cx = right and (x - runWidth(text, gs)) or x
   local at = AT[ink .. key]
   for i = 1, #text do
@@ -294,6 +309,7 @@ local function layoutRun(text, first, maxW, x, bottom, ink, right)
       cx = cx + gs.w[ch]
     end
   end
+  for i = r.n + 1, #r.pk do r.pk[i], r.xs[i], r.ws[i] = nil, nil, nil end
   return r
 end
 
@@ -306,20 +322,28 @@ end
 -- The dashboard's glyph runs: set s (speed), v (values), c (cell), g (grey),
 -- in ink w, t, o or r; x is the left edge, the centre (align "c") or the right
 -- edge (align "r"); base is the baseline.
--- Runs are kept per dashboard build and reused while the text and place stay
--- the same: most of the 18 values don't change every frame, and laying a run
--- out character by character was the biggest cost of a frame.
-local function dashRun(dg, key, ink, text, x, base, align)
-  local id = key .. ink .. text .. "|" .. x .. "|" .. base .. align
-  local cache = dg.runs
-  if cache[id] then return cache[id] end
-  if dg.nRuns >= 200 then cache = {}; dg.runs, dg.nRuns = cache, 0 end
-  dg.nRuns = dg.nRuns + 1
+-- into: that place's previous run. It is kept while the text, ink, place and
+-- dashboard build stay the same (most of the 18 values don't change every
+-- frame) and otherwise filled again in place: no new tables, no id strings.
+local function dashWidth(dg, key, text)
   local set = G.D[dg.u][key]
   local w = 0
   for i = 1, #text do w = w + (set.w[string.sub(text, i, i)] or 0) end
+  return w
+end
+
+local function dashRun(dg, key, ink, text, x, base, align, into)
+  if into and into.dg == dg and into.key == key and into.ink == ink and into.text == text
+     and into.x0 == x and into.base == base and into.align == align then
+    return into
+  end
+  local set = G.D[dg.u][key]
+  local w = dashWidth(dg, key, text)
+  local x0 = x
   if align == "c" then x = x - math.floor(w / 2) elseif align == "r" then x = x - w end
-  local r = { n = 0, pk = {}, xs = {}, ws = {}, h = set.h, y = base - set.h, w = w }
+  local r = into or { pk = {}, xs = {}, ws = {} }
+  r.n, r.h, r.y, r.w = 0, set.h, base - set.h, w
+  r.dg, r.key, r.ink, r.text, r.x0, r.base, r.align = dg, key, ink, text, x0, base, align
   for i = 1, #text do
     local ch = string.sub(text, i, i)
     local cw = set.w[ch]
@@ -330,7 +354,7 @@ local function dashRun(dg, key, ink, text, x, base, align)
       x = x + cw
     end
   end
-  cache[id] = r
+  for i = r.n + 1, #r.pk do r.pk[i], r.xs[i], r.ws[i] = nil, nil, nil end
   return r
 end
 
@@ -355,10 +379,11 @@ local DASH_LABELS = {   -- as logic.lua's dash() lists them
 
 local function computeDash(wgt, t)
   local dg, v = wgt.dg, wgt.view
-  local d = L.dash(wgt.st, wgt.cfg, t)
+  local d = L.dash(wgt.st, wgt.cfg, t, dg.data)
+  dg.data = d
   local words = G.D[dg.u].words
   local dv, pal = v.dash, wgt.pal
-  dv.speed = dashRun(dg, "s", "", d.speed, dg.cx, dg.speedBase, "c")
+  dv.speed = dashRun(dg, "s", "", d.speed, dg.cx, dg.speedBase, "c", dv.speed)
   dv.lit = math.floor(d.frac * dg.segs + 0.5)
   if d.peak then
     local a = math.floor(dg.a0 + dg.sweep * d.peak + 0.5)
@@ -369,20 +394,19 @@ local function computeDash(wgt, t)
   dv.kmh = words[KMH_WORD[d.kind] or KMH_WORD[1]]
   -- "GROUND 142" centred under the speed: the word, a space, the digits
   local sw = words[d.second]
-  local second = dashRun(dg, "g", "", d.secondText, 0, dg.secondBase, "l")
-  local left = dg.cx - math.floor((sw.w + dg.space + second.w) / 2)
+  local left = dg.cx - math.floor((sw.w + dg.space + dashWidth(dg, "g", d.secondText)) / 2)
   dv.secondWord, dv.secondX = sw, left
-  dv.second = dashRun(dg, "g", "", d.secondText, left + sw.w + dg.space, dg.secondBase, "l")
-  dv.time = dashRun(dg, "v", "w", d.time, dg.cx, dg.timeBase, "c")
+  dv.second = dashRun(dg, "g", "", d.secondText, left + sw.w + dg.space, dg.secondBase, "l", dv.second)
+  dv.time = dashRun(dg, "v", "w", d.time, dg.cx, dg.timeBase, "c", dv.time)
   dv.blocks = math.floor(d.cellFrac * 8 + 0.5)
   dv.blockColour = pal.blocks[d.cellInk] or pal.ok
-  dv.cell = dashRun(dg, "c", d.cellInk, d.cellText, dg.cellX, dg.cellBase, "l")
+  dv.cell = dashRun(dg, "c", d.cellInk, d.cellText, dg.cellX, dg.cellBase, "l", dv.cell)
   for gi, grp in ipairs(d.groups) do
     for k, row in ipairs(grp[2]) do
       local rv = dv.rows[(gi - 1) * 4 + k]
       local x, base = dg.gx[gi], dg.valueBase[k]
       local ink = row[4] == "t" and dg.inkS or row[4]   -- a rising climb: the scheme's second colour
-      rv.run = dashRun(dg, "v", ink, row[2], x, base, "l")
+      rv.run = dashRun(dg, "v", ink, row[2], x, base, "l", rv.run)
       local wd = row[3] ~= "" and words[row[3]] or nil
       if wd then
         rv.unitPk, rv.unitW, rv.unitH = wordAt(dg, wd), wd.w, wd.h
@@ -419,7 +443,6 @@ end
 -- ink per colour (wgt.pal.inks). Only on screens 700 px wide or more; smaller
 -- ones keep the radio's font. A changing line is registered in wgt.texts and
 -- laid out after each computeView and rebuilt in its area when it changes.
-local XRUNS, nXRuns = {}, 0
 local KEPT_RUNS = {}
 -- Inks with only a few characters (glyphs.lua `only`), as sets
 local ONLY = {}
@@ -435,19 +458,24 @@ local NO_RUN = { n = 0, pk = {}, xs = {}, ws = {}, h = 1, y = 0, w = 0 }
 
 -- keep: a line that never changes, kept apart so the changing ones (a new
 -- run for every new position) don't push it out
-local function textRun(sz, ink, text, x, base, align, keep)
-  local id = sz .. ink .. text .. "|" .. x .. "|" .. base .. align
-  local r = keep and KEPT_RUNS[id] or XRUNS[id]
-  if r then return r end
-  if not keep then
-    if nXRuns >= 300 then XRUNS, nXRuns = {}, 0 end
-    nXRuns = nXRuns + 1
+-- into: a changing line's own run, filled in place (no new tables) and only
+-- when its text or ink changed; the second result says whether it did.
+local function textRun(sz, ink, text, x, base, align, keep, into)
+  local id
+  if into then
+    if into.text == text and into.ink == ink then return into, false end
+  else
+    id = sz .. ink .. text .. "|" .. x .. "|" .. base .. align
+    local r = KEPT_RUNS[id]
+    if r then return r, false end
   end
+  local inkIn = ink
   local set = G.X[sz]
   if not string.find(set.inks, ink, 1, true) then ink = string.sub(set.inks, 1, 1) end
   local only = ONLY[sz .. ink]   -- nil: this ink has every character
-  local s = string.gsub(text, "\194\176", "@")   -- the degree sign
-  local w, n, pk, xs, ws = 0, 0, {}, {}, {}
+  local s = string.find(text, "\194\176", 1, true) and string.gsub(text, "\194\176", "@") or text   -- the degree sign
+  local r = into or { pk = {}, xs = {}, ws = {} }
+  local w, n, pk, xs, ws = 0, 0, r.pk, r.xs, r.ws
   local at = AT["x" .. sz .. ink]
   for i = 1, #s do
     local ch = string.sub(s, i, i)
@@ -463,9 +491,10 @@ local function textRun(sz, ink, text, x, base, align, keep)
   end
   if align == "c" then x = x - w // 2 elseif align == "r" then x = x - w end
   for i = 1, n do xs[i] = xs[i] + x end
-  r = { n = n, pk = pk, xs = xs, ws = ws, h = set.h, y = base - set.asc, w = w }
-  if keep then KEPT_RUNS[id] = r else XRUNS[id] = r end
-  return r
+  for i = n + 1, #pk do pk[i], xs[i], ws[i] = nil, nil, nil end
+  r.n, r.h, r.y, r.w, r.text, r.ink = n, set.h, base - set.asc, w, text, inkIn
+  if id then KEPT_RUNS[id] = r end
+  return r, true
 end
 
 local function val(f) if type(f) == "function" then return f() end return f end
@@ -477,6 +506,56 @@ local function val(f) if type(f) == "function" then return f() end return f end
 -- At most REBUILD pictures are built a frame; the rest wait for the next.
 local TEXT_EVERY = 0.5
 local REBUILD = 32
+
+-- A changing line keeps its glyph pictures (frame + sheet, as pic() makes)
+-- in its area and moves them with lvgl.set when the text changes: nothing is
+-- deleted or created, so EdgeTX allocates no memory for it. Building and
+-- deleting LVGL objects many times a second made the Lua garbage collection
+-- take seconds on the radio (EdgeTX 2.12.6 on SDRAM radios uses newlib-nano's
+-- malloc, whose free() walks the whole free list). Slots are per sheet, added
+-- when a text needs more than it has, and moved off the zone when unused.
+local SETF, SETI = { x = 0, y = 0, w = 1, h = 1 }, { x = 0, y = 0 }
+local function placeRun(t, area, r)
+  local pools, used = t.pools, t.used
+  if not pools then pools, used = {}, {}; t.pools, t.used = pools, used end
+  for s in pairs(used) do used[s] = 0 end
+  local bx, by = t.bx, t.by
+  for i = 1, r.n do
+    local p = r.pk[i]
+    local s = p // 1048576
+    local pool = pools[s]
+    if not pool then pool = {}; pools[s] = pool end
+    local k = (used[s] or 0) + 1
+    used[s] = k
+    if not pool[k] then   -- one more slot on this sheet
+      local refs = lvgl.build(area, { { type = "image", name = "f", x = OFF, y = 0, w = 1, h = 1,
+        children = { { type = "image", name = "i", x = 0, y = 0, w = SW[s], h = SHT[s], file = SHEET[s] } } } })
+      pool[k] = { f = refs.f, i = refs.i }
+    end
+    local sl = pool[k]
+    local x, y, w = r.xs[i] - bx, r.y - by, r.ws[i]
+    if sl.x ~= x or sl.y ~= y or sl.w ~= w or sl.h ~= r.h then
+      sl.x, sl.y, sl.w, sl.h = x, y, w, r.h
+      SETF.x, SETF.y, SETF.w, SETF.h = x, y, w, r.h
+      lvgl.set(sl.f, SETF)
+    end
+    if sl.p ~= p then
+      sl.p = p
+      SETI.x, SETI.y = -(p % 1024), -(p // 1024 % 1024)
+      lvgl.set(sl.i, SETI)
+    end
+  end
+  for s, pool in pairs(pools) do
+    for k = (used[s] or 0) + 1, #pool do
+      local sl = pool[k]
+      if sl.x ~= OFF then
+        sl.x = OFF
+        SETF.x, SETF.y, SETF.w, SETF.h = OFF, 0, sl.w or 1, sl.h or 1
+        lvgl.set(sl.f, SETF)
+      end
+    end
+  end
+end
 
 local function drawTexts(wgt, now)
   local inks, built = wgt.pal.inks, 0
@@ -494,22 +573,19 @@ local function drawTexts(wgt, now)
   end
   for _, t in ipairs(wgt.texts or {}) do
     if now >= (t.due or 0) then
-      local r = textRun(t.sz, inks[val(t.col)] or "w", val(t.get) or "", t.x, t.base, t.align)
-      if r ~= t.run then
-        local area = wgt.ui and wgt.ui[t.area]
-        if not area then
-          r = nil                       -- its area isn't built yet: try next frame
-        else
-          if built > 0 and built + r.n > REBUILD then break end
+      local area = wgt.ui and wgt.ui[t.area]
+      if area then                      -- not built yet: try next frame
+        local text, ink = val(t.get) or "", inks[val(t.col)] or "w"
+        local r = t.run
+        if not (r and r.text == text and r.ink == ink) then
+          if built > 0 and built + #text > REBUILD then break end
+          r = textRun(t.sz, ink, text, t.x, t.base, t.align, false, r or { pk = {}, xs = {}, ws = {} })
+          t.run = r
           built = built + r.n
-          local pics, bx, by = {}, t.bx, t.by
-          for i = 1, r.n do pics[i] = pic(r.pk[i], r.xs[i] - bx, r.y - by, r.ws[i], r.h) end
-          lvgl.clear(area)
-          lvgl.build(area, pics)
+          placeRun(t, area, r)
         end
-        t.run = r
+        t.due = now + TEXT_EVERY
       end
-      if t.run then t.due = now + TEXT_EVERY end
     end
   end
 end
@@ -530,7 +606,6 @@ local ALIGN = { c = CENTER, r = RIGHT }
 -- With fw and h (the dashboard's digits) the frame is fw x h, the set's
 -- widest glyph: the sheet leaves each of them a cell that wide, transparent
 -- right of the glyph (package.py), so there is no size function to run.
-local OFF = -400
 local function glyphSlots(ui, getRun, n, s, fw, h)
   local sw, sh, file = SW[s], SHT[s], SHEET[s]
   for i = 1, n do
@@ -680,9 +755,14 @@ local function recordsView(wgt, t)
       local uw = up and G[pop.size].unitW[r[3]] or 0
       rr.unitPk, rr.unitW = up, math.max(uw, 1)
       rr.unitX = pop.unitX
-      rr.run = layoutRun(r[2], pop.size, pop.valueW, pop.unitX - 12, pop.rowY[i] + G[pop.size].h, "w", true)
+      rr.run = layoutRun(r[2], pop.size, pop.valueW, pop.unitX - 12, pop.rowY[i] + G[pop.size].h, "w", true, rr.run)
     end
   end
+end
+
+local function levelColour(dim, level)
+  if dim then return C_DIM end
+  return LEVEL_COLOUR[level or "ok"] or C_TEXT
 end
 
 local function computeView(wgt, t)
@@ -690,11 +770,8 @@ local function computeView(wgt, t)
   local stale = st.everLink and not st.link
   local P = wgt.pal
   local BAR_COLOUR = P.bar
-  local function colour(level)
-    if stale or not st.everLink then return C_DIM end
-    return LEVEL_COLOUR[level or "ok"] or C_TEXT
-  end
-  v.dim = stale or not st.everLink
+  local dim = stale or not st.everLink
+  v.dim = dim
   -- Values change their glyph images at most 5 times a second: each new
   -- image is read from the SD card, and a calmer number is easier to read.
   v.lost = stale
@@ -720,7 +797,7 @@ local function computeView(wgt, t)
       -- on the palette's colours to stand out.
       -- A warning turns the whole card amber, critical red, with the label,
       -- value and unit in black (on amber) or white (on red).
-      local c = colour(level)
+      local c = levelColour(dim, level)
       tv.box, tv.labelColour = nil, P.label
       local ink, uink, tink = "w", "u", P.ink
       if c == C_WARN then tv.box, ink, uink, tink, tv.labelColour = C_WARN, "k", "uk", "k", BLACK
@@ -734,11 +811,19 @@ local function computeView(wgt, t)
       local col, row = (i - 1) % 3, (i - 1) // 3
       local x = col * g.tileW + g.inset
       local bottom = g.topH + row * g.tileH + g.valueBottom
-      tv.run = layoutRun(text, g.size, g.tileW - 2 * g.inset, x, bottom, ink)
+      tv.run = layoutRun(text, g.size, g.tileW - 2 * g.inset, x, bottom, ink, nil, tv.run)
       tv.unitPk = unitPk(g.size, unit, uink)
       tv.unitW = tv.unitPk and G[g.size].unitW[unit] or 1
     end
   end
+  -- The text lines with the values, 5 times a second (and at once when the
+  -- link drops or comes back): drawTexts reads them only twice a second, and
+  -- formatting them every frame was a steady source of garbage.
+  if not (fresh or stale ~= wgt.viewStale) then
+    recordsView(wgt, t)
+    return
+  end
+  wgt.viewStale = stale
   local s, slevel = L.status(st, t)
   v.status, v.statusColour = s, LEVEL_COLOUR[slevel] or C_TEXT
 
@@ -751,7 +836,7 @@ local function computeView(wgt, t)
   -- grey like the rest while there's no position or no live link
   v.coordsColour = (stale or not target) and C_DIM or (st.pin and P.arrow or C_TEXT)
   v.sats = st.sats and string.format("SAT %d", st.sats) or "SAT --"
-  v.satsColour = colour((st.sats or 0) < L.MIN_SATS and "warn" or "ok")
+  v.satsColour = levelColour(dim, (st.sats or 0) < L.MIN_SATS and "warn" or "ok")
 
   local lt, lf, ll = L.linkBar(st, cfg)
   v.linkText, v.linkFrac, v.linkColour = lt, lf, stale and C_DIM or (BAR_COLOUR[ll] or C_DIM)
@@ -1302,7 +1387,7 @@ end
 
 local function dashGeometry(W, H, u, topH)
   local function U(x) return math.floor(x * u + 0.5) end
-  local d = { u = u, at = AT["d" .. u], s = sheetOf("d" .. u), topH = topH, runs = {}, nRuns = 0, wpk = {} }
+  local d = { u = u, at = AT["d" .. u], s = sheetOf("d" .. u), topH = topH, wpk = {} }
   d.w, d.h, d.cut = U(48.2), U(25.4), U(2.4)
   d.x0 = math.floor((W - d.w) / 2)
   d.y0 = topH + math.floor((H - topH - d.h) / 2)
